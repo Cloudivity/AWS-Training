@@ -1,6 +1,7 @@
 package com.neurocompass.app.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -22,9 +23,15 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ConsentRecord::class,
         RevisionCard::class,
         WeeklyReflection::class,
+        PomodoroState::class,
+        FocusSession::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [
+        // v2 : Pomodoro (2 nouvelles tables) et tâches enrichies (notes, importance, échéance, récurrence).
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao

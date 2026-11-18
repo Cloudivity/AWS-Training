@@ -3,15 +3,18 @@ package com.neurocompass.app.core
 import com.neurocompass.app.data.ActivityExperience
 import com.neurocompass.app.data.ConsentRecord
 import com.neurocompass.app.data.DailyCheckIn
+import com.neurocompass.app.data.FocusSession
 import com.neurocompass.app.data.HabitDefinition
 import com.neurocompass.app.data.HabitLog
 import com.neurocompass.app.data.HabitPlan
 import com.neurocompass.app.data.PlanBlock
 import com.neurocompass.app.data.PlanDay
+import com.neurocompass.app.data.PomodoroState
 import com.neurocompass.app.data.Project
 import com.neurocompass.app.data.RecommendationAudit
 import com.neurocompass.app.data.RevisionCard
 import com.neurocompass.app.data.Task
+import com.neurocompass.app.data.TaskFocusStat
 import com.neurocompass.app.data.UserProfile
 import com.neurocompass.app.data.WeeklyReflection
 import kotlinx.serialization.Serializable
@@ -40,6 +43,8 @@ data class DataSnapshot(
     val consents: List<ConsentRecord> = emptyList(),
     val cards: List<RevisionCard> = emptyList(),
     val reflections: List<WeeklyReflection> = emptyList(),
+    val pomodoro: PomodoroState? = null,
+    val focusSessions: List<FocusSession> = emptyList(),
 )
 
 /**
@@ -93,7 +98,12 @@ object Exporter {
      * Export professionnel : projets et tâches uniquement, sans difficulté perçue, sans notes
      * personnelles et sans aucune donnée de bien-être ou de santé.
      */
-    fun professionalCsv(projects: List<Project>, tasks: List<Task>, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun professionalCsv(
+        projects: List<Project>,
+        tasks: List<Task>,
+        zone: ZoneId = ZoneId.systemDefault(),
+        focusStats: Map<Long, TaskFocusStat> = emptyMap(),
+    ): String {
         val proProjects = projects.filter { it.domain != ProjectDomain.PERSONNEL }.associateBy { it.id }
         val rows = tasks
             .filter { t -> t.isProfessional || (t.projectId != null && t.projectId in proProjects) }
@@ -106,9 +116,11 @@ object Exporter {
                     t.durationMinutes.toString(),
                     t.plannedDay?.let { LocalDate.ofEpochDay(it).toString() }.orEmpty(),
                     t.completedAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }.orEmpty(),
+                    t.deadlineDay?.let { LocalDate.ofEpochDay(it).toString() }.orEmpty(),
+                    (focusStats[t.id]?.sessions ?: 0).toString(),
                 )
             }
-        return csv(listOf("projet", "tache", "statut", "duree_min", "date_prevue", "terminee_le"), rows)
+        return csv(listOf("projet", "tache", "statut", "duree_min", "date_prevue", "terminee_le", "echeance", "pomodoros"), rows)
     }
 
     fun snapshotJson(snapshot: DataSnapshot): String = json.encodeToString(DataSnapshot.serializer(), snapshot)
@@ -142,6 +154,7 @@ object Exporter {
         add("")
         add("Principaux obstacles : ${r.obstacles.joinToString("; ").ifBlank { "—" }}")
         add("Modification proposée : ${r.proposedChange} (${r.proposedChangeReason})")
+        if (r.focusSessions > 0) add("Sessions de concentration terminées : ${r.focusSessions} (${r.focusMinutes} min)")
         if (r.reviews > 0) add("Révisions : ${r.reviews} carte(s), réussite ${r.reviewSuccessRate ?: 0} %")
         add("")
         add("Valeurs quotidiennes (envie / plaisir / fatigue / concentration) :")

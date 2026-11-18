@@ -64,6 +64,7 @@ import com.neurocompass.app.ui.LocalAppContainer
 import com.neurocompass.app.ui.Routes
 import com.neurocompass.app.ui.ScreenScaffold
 import com.neurocompass.app.ui.TimeField
+import com.neurocompass.app.ui.navigateTab
 import com.neurocompass.app.ui.theme.modeContainer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -134,6 +135,11 @@ class AgendaViewModel(private val repo: Repository) : ViewModel() {
     }
 
     fun toggleDone(block: PlanBlock) = viewModelScope.launch { repo.toggleBlockDone(block.id) }
+
+    fun pomodoro(taskId: Long?, onStarted: () -> Unit) = viewModelScope.launch {
+        repo.pomodoro.startFocusFor(taskId)
+        onStarted()
+    }
 
     fun delete(block: PlanBlock) = viewModelScope.launch { repo.deleteBlock(block.id) }
 
@@ -254,6 +260,9 @@ fun AgendaScreen(nav: NavController) {
                         TextButton(onClick = { vm.delete(b); selected = null }) { Text("Retirer de la journée") }
                     }
                     if (b.taskId != null) TextButton(onClick = { selected = null; nav.navigate(Routes.start(b.taskId)) }) { Text("Aide-moi à commencer") }
+                    if (b.kind in setOf(BlockKind.FOCUS, BlockKind.TACHE, BlockKind.APPRENTISSAGE, BlockKind.TRAVAIL)) {
+                        TextButton(onClick = { selected = null; vm.pomodoro(b.taskId) { nav.navigateTab(Routes.FOCUS) } }) { Text("Lancer un pomodoro") }
+                    }
                     TextButton(onClick = { selected = null }) { Text("Fermer") }
                 }
             },
@@ -335,7 +344,7 @@ private fun AddAppointmentDialog(onAdd: (String, Int, Int, Boolean) -> Unit, onD
                 TimeField("Fin", end, { end = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = essential, onCheckedChange = { essential = it })
-                    Text("Essentiel (rappel 15 min avant, même en pause)")
+                    Text("Essentiel (rappel discret 15 min avant)")
                 }
             }
         },

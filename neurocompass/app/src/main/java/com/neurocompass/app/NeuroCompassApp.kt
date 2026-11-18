@@ -4,8 +4,10 @@ import android.app.Application
 import android.content.Context
 import com.neurocompass.app.core.CoachService
 import com.neurocompass.app.data.AppDatabase
+import com.neurocompass.app.data.PomodoroAlarmGateway
 import com.neurocompass.app.data.ReminderGateway
 import com.neurocompass.app.data.Repository
+import com.neurocompass.app.notifications.AndroidPomodoroAlarms
 import com.neurocompass.app.notifications.Notifier
 import com.neurocompass.app.notifications.WorkManagerReminders
 
@@ -14,8 +16,9 @@ class AppContainer(
     context: Context,
     database: AppDatabase,
     val reminders: ReminderGateway = WorkManagerReminders(context),
+    pomodoroAlarms: PomodoroAlarmGateway = AndroidPomodoroAlarms(context),
 ) {
-    val repository = Repository(database, reminders)
+    val repository = Repository(database, reminders, pomodoroAlarms)
 
     /** Coach local uniquement : aucun service distant n'est configuré (EF-07, SEC-03). */
     val coach = CoachService()
@@ -30,6 +33,7 @@ open class NeuroCompassApp : Application() {
         super.onCreate()
         container = createContainer()
         Notifier.createChannels(this)
+        AndroidPomodoroAlarms.createChannels(this)
     }
 
     /** Point d'extension pour les tests (base en mémoire, rappels factices). */

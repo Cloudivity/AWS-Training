@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,7 +51,9 @@ import com.neurocompass.app.ui.screens.OnboardingScreen
 import com.neurocompass.app.ui.screens.PauseScreen
 import com.neurocompass.app.ui.screens.PrivacyScreen
 import com.neurocompass.app.ui.screens.ProjectDetailScreen
-import com.neurocompass.app.ui.screens.ProjectsScreen
+import com.neurocompass.app.ui.screens.FocusScreen
+import com.neurocompass.app.ui.screens.TaskDetailScreen
+import com.neurocompass.app.ui.screens.TasksScreen
 import com.neurocompass.app.ui.screens.ReportScreen
 import com.neurocompass.app.ui.screens.ReviewScreen
 import com.neurocompass.app.ui.screens.SettingsScreen
@@ -63,7 +65,9 @@ import java.net.URLEncoder
 object Routes {
     const val TODAY = "today"
     const val AGENDA = "agenda"
-    const val PROJECTS = "projects"
+    const val TASKS = "tasks"
+    const val FOCUS = "focus"
+    const val TASK = "task"
     const val HABITS = "habits"
     const val MORE = "more"
     const val CHECKIN = "checkin"
@@ -85,6 +89,8 @@ object Routes {
         return "$START?taskId=${taskId ?: -1}&text=$t"
     }
 
+    /** Fiche tâche ; id = 0 pour une nouvelle tâche (éventuellement dans un projet). */
+    fun task(id: Long = 0, projectId: Long? = null) = "$TASK/$id?projectId=${projectId ?: -1}"
     fun project(id: Long) = "$PROJECT/$id"
     fun review(projectId: Long) = "$REVIEW/$projectId"
     fun habit(id: Long) = "$HABIT/$id"
@@ -94,9 +100,9 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab(Routes.TODAY, "Aujourd'hui", Icons.Filled.Home),
+    Tab(Routes.TASKS, "Tâches", Icons.AutoMirrored.Filled.List),
+    Tab(Routes.FOCUS, "Focus", Icons.Filled.PlayArrow),
     Tab(Routes.AGENDA, "Agenda", Icons.Filled.DateRange),
-    Tab(Routes.PROJECTS, "Projets", Icons.AutoMirrored.Filled.List),
-    Tab(Routes.HABITS, "Habitudes", Icons.Filled.Favorite),
     Tab(Routes.MORE, "Plus", Icons.Filled.Menu),
 )
 
@@ -108,10 +114,14 @@ fun NeuroCompassRoot() {
     LaunchedEffect(Unit) {
         repo.ensureSeeded()
         repo.dailyRollover()
+        repo.pomodoro.reconcile()
         ready = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (ready) scope.launch { repo.dailyRollover() }
+        if (ready) scope.launch {
+            repo.dailyRollover()
+            repo.pomodoro.reconcile()
+        }
     }
     val profile by repo.profile.collectAsStateWithLifecycle(initialValue = null)
     val p = profile
@@ -160,8 +170,18 @@ private fun MainNavigation() {
         ) {
             composable(Routes.TODAY) { TodayScreen(nav) }
             composable(Routes.AGENDA) { AgendaScreen(nav) }
-            composable(Routes.PROJECTS) { ProjectsScreen(nav) }
+            composable(Routes.TASKS) { TasksScreen(nav) }
+            composable(Routes.FOCUS) { FocusScreen(nav) }
             composable(Routes.HABITS) { HabitsScreen(nav) }
+            composable(
+                "${Routes.TASK}/{id}?projectId={projectId}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("projectId") { type = NavType.LongType; defaultValue = -1L },
+                ),
+            ) { e ->
+                TaskDetailScreen(nav, e.arguments!!.getLong("id"), e.arguments?.getLong("projectId")?.takeIf { it > 0 })
+            }
             composable(Routes.MORE) { MoreScreen(nav) }
             composable(Routes.CHECKIN) { CheckInScreen(nav) }
             composable(

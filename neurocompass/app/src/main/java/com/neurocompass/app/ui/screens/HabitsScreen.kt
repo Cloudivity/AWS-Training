@@ -92,7 +92,7 @@ fun HabitsScreen(nav: NavController) {
     val defs by vm.defs.collectAsStateWithLifecycle()
     val plans by vm.plans.collectAsStateWithLifecycle()
 
-    ScreenScaffold(title = "Habitudes") { padding ->
+    ScreenScaffold(title = "Habitudes", onBack = { nav.popBackStack() }) { padding ->
         Column(Modifier.padding(padding)) {
             PrimaryTabRow(selectedTabIndex = vm.tab) {
                 Tab(selected = vm.tab == 0, onClick = { vm.tab = 0 }, text = { Text("Catalogue") })

@@ -64,230 +64,12 @@ import com.neurocompass.app.ui.Routes
 import com.neurocompass.app.ui.ScreenScaffold
 import com.neurocompass.app.ui.SectionTitle
 import com.neurocompass.app.ui.SoftButton
+import com.neurocompass.app.ui.navigateTab
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-// --- ViewModel partagé pour les tâches ----------------------------------------------------------
-
-class TasksViewModel(private val repo: Repository) : ViewModel() {
-    val today = repo.today()
-    val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-
-    val projects = repo.projects().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val tasks = repo.tasks().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    fun saveTask(task: Task) = viewModelScope.launch { repo.saveTask(task) }
-    fun deleteTask(task: Task) = viewModelScope.launch { repo.deleteTask(task.id) }
-    fun toggleDone(task: Task) = viewModelScope.launch {
-        if (task.status == TaskStatus.FAITE) repo.reopenTask(task.id) else repo.completeTask(task.id)
-    }
-    fun postpone(task: Task) = viewModelScope.launch {
-        repo.postponeTask(task.id)
-        messages.emit("Reporté à demain. Rien n'est perdu.")
-    }
-    fun drop(task: Task) = viewModelScope.launch {
-        repo.dropTask(task.id)
-        messages.emit("Tâche retirée. C'est aussi un choix valable.")
-    }
-    fun togglePriority(task: Task) = viewModelScope.launch {
-        if (!repo.togglePriority(task.id)) messages.emit("Trois priorités maximum aujourd'hui.")
-    }
-    fun saveProject(p: Project) = viewModelScope.launch { repo.saveProject(p) }
-    fun deleteProject(id: Long, onDone: () -> Unit) = viewModelScope.launch {
-        repo.deleteProject(id)
-        onDone()
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ProjectsScreen(nav: NavController) {
-    val repo = LocalAppContainer.current.repository
-    val vm: TasksViewModel = viewModel { TasksViewModel(repo) }
-    val projects by vm.projects.collectAsStateWithLifecycle()
-    val tasks by vm.tasks.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    var editTask by remember { mutableStateOf<Task?>(null) }
-    var editProject by remember { mutableStateOf<Project?>(null) }
-
-    ScreenScaffold(
-        title = "Projets et tâches",
-        snackbar = snackbar,
-        actions = {
-            IconButton(onClick = { editTask = Task(title = "") }) { Icon(Icons.Filled.Add, contentDescription = "Nouvelle tâche") }
-        },
-    ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle("Espaces projets", Modifier.weight(1f))
-                    TextButton(onClick = { editProject = Project(name = "", domain = ProjectDomain.PROFESSIONNEL) }) { Text("Nouveau projet") }
-                }
-            }
-            items(projects, key = { "proj${it.id}" }) { p ->
-                val open = tasks.count { it.projectId == p.id && it.status.isOpen }
-                AppCard(modifier = Modifier.clickable { nav.navigate(Routes.project(p.id)) }) {
-                    Text(p.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${p.domain.label} · ${p.status.label} · $open tâche(s) ouverte(s)", style = MaterialTheme.typography.bodySmall)
-                    if (p.objective.isNotBlank()) Text(p.objective, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            val inbox = tasks.filter { it.projectId == null && it.parentId == null && it.status != TaskStatus.ABANDONNEE }
-            item { SectionTitle("Tâches sans projet") }
-            if (inbox.isEmpty()) item { EmptyHint("Aucune tâche libre. Le bouton + permet d'en ajouter une.") }
-            items(inbox, key = { "t${it.id}" }) { t ->
-                TaskRow(
-                    task = t,
-                    subtasks = tasks.filter { it.parentId == t.id },
-                    today = vm.today,
-                    onStart = { nav.navigate(Routes.start(it.id)) },
-                    onToggleDone = vm::toggleDone,
-                    onEdit = { editTask = it },
-                    onPostpone = vm::postpone,
-                    onDrop = vm::drop,
-                    onPriority = vm::togglePriority,
-                )
-            }
-        }
-    }
-
-    editTask?.let { t ->
-        TaskEditDialog(
-            initial = t,
-            projects = projects,
-            onSave = { vm.saveTask(it); editTask = null },
-            onDelete = if (t.id != 0L) ({ vm.deleteTask(t); editTask = null }) else null,
-            onDismiss = { editTask = null },
-        )
-    }
-    editProject?.let { p ->
-        ProjectEditDialog(initial = p, onSave = { vm.saveProject(it); editProject = null }, onDismiss = { editProject = null })
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TaskRow(
-    task: Task,
-    subtasks: List<Task>,
-    today: Long,
-    onStart: (Task) -> Unit,
-    onToggleDone: (Task) -> Unit,
-    onEdit: (Task) -> Unit,
-    onPostpone: (Task) -> Unit,
-    onDrop: (Task) -> Unit,
-    onPriority: (Task) -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    AppCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = task.status == TaskStatus.FAITE, onCheckedChange = { onToggleDone(task) })
-            Column(Modifier.weight(1f).clickable { onStart(task) }) {
-                Text(
-                    task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textDecoration = if (task.status == TaskStatus.FAITE) TextDecoration.LineThrough else null,
-                )
-                val info = buildList {
-                    add("${task.durationMinutes} min")
-                    if (task.priorityDay == today) add("priorité du jour")
-                    if (task.isEssential) add("essentielle")
-                    if (task.status == TaskStatus.REPORTEE) add("reportée")
-                    if (task.status == TaskStatus.EN_COURS) add("en cours")
-                }.joinToString(" · ")
-                Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (task.firstStep.isNotBlank()) Text("1re étape : ${task.firstStep}", style = MaterialTheme.typography.bodySmall)
-            }
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Edit, contentDescription = "Actions") }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Aide-moi à commencer") }, onClick = { menu = false; onStart(task) })
-                DropdownMenuItem(text = { Text(if (task.priorityDay == today) "Retirer des priorités" else "Priorité du jour") }, onClick = { menu = false; onPriority(task) })
-                DropdownMenuItem(text = { Text("Reporter à demain") }, onClick = { menu = false; onPostpone(task) })
-                DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit(task) })
-                DropdownMenuItem(text = { Text("Retirer (sans culpabilité)") }, onClick = { menu = false; onDrop(task) })
-            }
-        }
-        subtasks.forEach { s ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 24.dp)) {
-                Checkbox(checked = s.status == TaskStatus.FAITE, onCheckedChange = { onToggleDone(s) })
-                Text(
-                    s.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textDecoration = if (s.status == TaskStatus.FAITE) TextDecoration.LineThrough else null,
-                    modifier = Modifier.weight(1f).clickable { onStart(s) },
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TaskEditDialog(
-    initial: Task,
-    projects: List<Project>,
-    onSave: (Task) -> Unit,
-    onDelete: (() -> Unit)?,
-    onDismiss: () -> Unit,
-) {
-    var t by remember { mutableStateOf(initial) }
-    var projectMenu by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial.id == 0L) "Nouvelle tâche" else "Modifier la tâche") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = t.title, onValueChange = { t = t.copy(title = it.take(120)) }, label = { Text("Intitulé") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = t.firstStep, onValueChange = { t = t.copy(firstStep = it.take(120)) }, label = { Text("Toute première étape (facultatif)") }, modifier = Modifier.fillMaxWidth())
-                Text("Durée", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(2, 10, 25, 45).forEach { m -> FilterChip(selected = t.durationMinutes == m, onClick = { t = t.copy(durationMinutes = m) }, label = { Text("$m min") }) }
-                }
-                Text("Contexte", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TaskContext.entries.forEach { c -> FilterChip(selected = t.context == c, onClick = { t = t.copy(context = c) }, label = { Text(c.label) }) }
-                }
-                Box {
-                    TextButton(onClick = { projectMenu = true }) {
-                        Text("Projet : " + (projects.firstOrNull { it.id == t.projectId }?.name ?: "aucun"))
-                    }
-                    DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
-                        DropdownMenuItem(text = { Text("Aucun") }, onClick = { t = t.copy(projectId = null); projectMenu = false })
-                        projects.forEach { p ->
-                            DropdownMenuItem(text = { Text(p.name) }, onClick = {
-                                t = t.copy(projectId = p.id, isProfessional = p.domain == ProjectDomain.PROFESSIONNEL)
-                                projectMenu = false
-                            })
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = t.isEssential, onCheckedChange = { t = t.copy(isEssential = it) })
-                    Text("Essentielle (à protéger même les jours difficiles)")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = t.isProfessional, onCheckedChange = { t = t.copy(isProfessional = it) })
-                    Text("Professionnelle")
-                }
-                OptionalScale("Difficulté perçue", t.difficulty, { t = t.copy(difficulty = it) }, "facile", "très difficile")
-                if (onDelete != null) TextButton(onClick = { confirmDelete = true }) { Text("Supprimer définitivement") }
-            }
-        },
-        confirmButton = { TextButton(enabled = t.title.isNotBlank(), onClick = { onSave(t.copy(title = t.title.trim())) }) { Text("Enregistrer") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
-    if (confirmDelete && onDelete != null) {
-        ConfirmDialog("Supprimer la tâche ?", "La tâche et ses sous-étapes seront supprimées.", "Supprimer", onDelete) { confirmDelete = false }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -340,10 +122,9 @@ fun ProjectDetailScreen(nav: NavController, projectId: Long) {
     val project by vm.project.collectAsStateWithLifecycle()
     val cards by vm.cards.collectAsStateWithLifecycle()
     val allTasks by tvm.tasks.collectAsStateWithLifecycle()
-    val projects by tvm.projects.collectAsStateWithLifecycle()
+    val stats by tvm.focusStats.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { tvm.messages.collect { snackbar.showSnackbar(it) } }
-    var editTask by remember { mutableStateOf<Task?>(null) }
+    LaunchedEffect(Unit) { tvm.messages.collect { snackbar.showSnackbar(it.text) } }
     var editProject by remember { mutableStateOf(false) }
     var addCard by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -374,7 +155,7 @@ fun ProjectDetailScreen(nav: NavController, projectId: Long) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("Tâches et prochaines actions", Modifier.weight(1f))
-                    TextButton(onClick = { editTask = Task(title = "", projectId = p.id, isProfessional = p.domain == ProjectDomain.PROFESSIONNEL) }) { Text("Ajouter") }
+                    TextButton(onClick = { nav.navigate(Routes.task(projectId = p.id)) }) { Text("Ajouter") }
                 }
                 TextButton(onClick = { showDone = !showDone }) { Text(if (showDone) "Masquer les tâches terminées" else "Afficher les tâches terminées") }
             }
@@ -384,12 +165,20 @@ fun ProjectDetailScreen(nav: NavController, projectId: Long) {
                     task = t,
                     subtasks = allTasks.filter { it.parentId == t.id },
                     today = vm.today,
-                    onStart = { nav.navigate(Routes.start(it.id)) },
+                    projectName = null,
+                    focus = stats[t.id],
+                    onOpen = { nav.navigate(Routes.task(it.id)) },
                     onToggleDone = tvm::toggleDone,
-                    onEdit = { editTask = it },
-                    onPostpone = tvm::postpone,
-                    onDrop = tvm::drop,
-                    onPriority = tvm::togglePriority,
+                    actions = TaskRowActions(
+                        start = { nav.navigate(Routes.start(it.id)) },
+                        pomodoro = { task -> tvm.startPomodoro(task) { nav.navigateTab(Routes.FOCUS) } },
+                        priority = tvm::togglePriority,
+                        today = { tvm.setDay(it, vm.today) },
+                        postpone = tvm::postpone,
+                        noDate = { tvm.setDay(it, null) },
+                        schedule = tvm::schedule,
+                        drop = tvm::drop,
+                    ),
                 )
             }
             item {
@@ -418,15 +207,6 @@ fun ProjectDetailScreen(nav: NavController, projectId: Long) {
         }
     }
 
-    editTask?.let { t ->
-        TaskEditDialog(
-            initial = t,
-            projects = projects,
-            onSave = { tvm.saveTask(it); editTask = null },
-            onDelete = if (t.id != 0L) ({ tvm.deleteTask(t); editTask = null }) else null,
-            onDismiss = { editTask = null },
-        )
-    }
     if (editProject && p != null) {
         ProjectEditDialog(initial = p, onSave = { tvm.saveProject(it); editProject = false }, onDismiss = { editProject = false })
     }

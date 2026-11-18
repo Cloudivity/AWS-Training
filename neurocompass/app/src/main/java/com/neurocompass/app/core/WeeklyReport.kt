@@ -2,6 +2,7 @@ package com.neurocompass.app.core
 
 import com.neurocompass.app.data.ActivityExperience
 import com.neurocompass.app.data.DailyCheckIn
+import com.neurocompass.app.data.FocusSession
 import com.neurocompass.app.data.HabitDefinition
 import com.neurocompass.app.data.HabitLog
 import com.neurocompass.app.data.PlanDay
@@ -30,6 +31,8 @@ data class WeeklyReport(
     val reviews: Int,
     val reviewSuccessRate: Int?,
     val trend: List<TrendPoint>,
+    val focusSessions: Int = 0,
+    val focusMinutes: Int = 0,
 ) {
     data class ModeStat(val mode: DayMode, val days: Int, val avgFatigue: Double?, val avgMotivation: Double?, val avgPleasure: Double?)
     data class TrendPoint(val epochDay: Long, val motivation: Int?, val pleasure: Int?, val fatigue: Int?, val attention: Int?)
@@ -61,6 +64,7 @@ object WeeklyReportBuilder {
         habits: List<HabitDefinition>,
         audits: List<RecommendationAudit>,
         cards: List<RevisionCard>,
+        focusSessions: List<FocusSession> = emptyList(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): WeeklyReport {
         val from = weekStart.toEpochDay()
@@ -82,7 +86,10 @@ object WeeklyReportBuilder {
             }
             weekExperiences.filter { it.category == ActivityCategory.TACHE || it.category == ActivityCategory.APPRENTISSAGE }
                 .forEach { add(it.epochDay) }
+            focusSessions.filter { it.phase == PomodoroPhase.FOCUS && it.completed && it.epochDay in from..to }
+                .forEach { add(it.epochDay) }
         }
+        val weekFocus = focusSessions.filter { it.phase == PomodoroPhase.FOCUS && it.completed && it.epochDay in from..to }
 
         // Activités utiles / neutres / coûteuses (indépendamment de la réussite).
         val useful = mutableListOf<String>()
@@ -183,6 +190,8 @@ object WeeklyReportBuilder {
             reviews = totalReviews,
             reviewSuccessRate = rate,
             trend = trend,
+            focusSessions = weekFocus.size,
+            focusMinutes = weekFocus.sumOf { it.actualSeconds } / 60,
         )
     }
 

@@ -57,6 +57,7 @@ import com.neurocompass.app.data.HabitDefinition
 import com.neurocompass.app.data.HabitPlan
 import com.neurocompass.app.data.PlanBlock
 import com.neurocompass.app.data.PlanDay
+import com.neurocompass.app.data.PomodoroState
 import com.neurocompass.app.data.Repository
 import com.neurocompass.app.data.Task
 import com.neurocompass.app.data.UserProfile
@@ -70,6 +71,7 @@ import com.neurocompass.app.ui.ScreenScaffold
 import com.neurocompass.app.ui.SectionTitle
 import com.neurocompass.app.ui.SoftButton
 import com.neurocompass.app.ui.WhyDialog
+import com.neurocompass.app.ui.navigateTab
 import com.neurocompass.app.ui.theme.modeContainer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -101,6 +103,7 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
         val essentials: List<PlanBlock>,
         val ra04: List<Pair<HabitPlan, HabitDefinition>>,
         val dueCards: Int,
+        val pomodoro: PomodoroState,
     )
 
     private val ticker = flow {
@@ -119,9 +122,9 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
         repo.dismissedKeys(today).distinctUntilChanged(),
     ) { t, h, b, dis -> WorkInputs(t, h, b, dis) }
 
-    private val ra04Flow = combine(repo.habitPlans(), repo.habitDefinitions()) { plans, defs ->
+    private val ra04Flow = combine(repo.habitPlans(), repo.habitDefinitions(), repo.pomodoro.state) { plans, defs, pomodoro ->
         plans.filter { it.status == HabitPlanStatus.ACTIVE && it.ignoredInARow >= 3 }
-            .mapNotNull { plan -> defs.firstOrNull { it.id == plan.habitId }?.let { plan to it } }
+            .mapNotNull { plan -> defs.firstOrNull { it.id == plan.habitId }?.let { plan to it } } to pomodoro
     }
 
     private data class WorkInputs(
@@ -131,7 +134,8 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
         val dismissed: Set<String>,
     )
 
-    val state: StateFlow<State?> = combine(dayFlow, workFlow, ticker, ra04Flow, repo.dueCardCount()) { day, work, now, ra04, due ->
+    val state: StateFlow<State?> = combine(dayFlow, workFlow, ticker, ra04Flow, repo.dueCardCount()) { day, work, now, extras, due ->
+        val (ra04, pomodoro) = extras
         val (profile, planDay, checkIn) = day
         val input = AdaptiveEngine.Input(
             today = today,
@@ -156,6 +160,7 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
             essentials = work.blocks.filter { it.isEssential },
             ra04 = ra04,
             dueCards = due,
+            pomodoro = pomodoro,
         )
     }
         .onEach { st -> if (st.planDay != null) repo.recordSuggestedMode(today, st.decision) }
@@ -225,6 +230,8 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
     }
 
     fun ra04Keep(habitId: Long) = viewModelScope.launch { repo.keepHabit(habitId) }
+
+    fun openReview(onProject: (Long) -> Unit) = viewModelScope.launch { repo.projectWithMostDueCards()?.let(onProject) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -284,6 +291,23 @@ fun TodayScreen(nav: NavController) {
 
             if (d.notes.isNotEmpty()) {
                 item { InfoCard("À noter", d.notes.joinToString("\n")) }
+            }
+
+            val pomo = st.pomodoro
+            if (pomo.running || pomo.pausedRemainingMs != null) {
+                item {
+                    AppCard(container = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.clickable { nav.navigateTab(Routes.FOCUS) }) {
+                        Text("Pomodoro · ${pomo.phase.label}", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (pomo.running && pomo.endsAt != null) {
+                                "En cours, fin prévue à ${java.time.Instant.ofEpochMilli(pomo.endsAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }}"
+                            } else {
+                                "En pause. Toucher pour reprendre ou arrêter."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             }
 
             val needsCheckIn = st.profile.wellbeingConsent && (st.checkIn == null || st.checkIn.isEmpty) &&
@@ -397,7 +421,9 @@ fun TodayScreen(nav: NavController) {
                     SoftButton("Aide-moi à commencer", onClick = { nav.navigate(Routes.start()) })
                     SoftButton("Check-in", onClick = { nav.navigate(Routes.CHECKIN) })
                     SoftButton("Coach", onClick = { nav.navigate(Routes.COACH) })
-                    if (st.dueCards > 0) SoftButton("Réviser (${st.dueCards})", onClick = { nav.navigate(Routes.PROJECTS) })
+                    SoftButton("Pomodoro", onClick = { nav.navigateTab(Routes.FOCUS) })
+                    SoftButton("Habitudes", onClick = { nav.navigate(Routes.HABITS) })
+                    if (st.dueCards > 0) SoftButton("Réviser (${st.dueCards})", onClick = { vm.openReview { nav.navigate(Routes.review(it)) } })
                 }
             }
         }

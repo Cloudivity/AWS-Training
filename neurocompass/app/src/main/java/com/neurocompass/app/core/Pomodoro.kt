@@ -1,0 +1,72 @@
+package com.neurocompass.app.core
+
+import com.neurocompass.app.data.PomodoroState
+
+/**
+ * Règles du minuteur Pomodoro (durées réglables, cycle de sessions, pause longue).
+ * Logique pure, sans dépendance Android.
+ */
+object Pomodoro {
+
+    val FOCUS_RANGE = 5..90
+    val SHORT_BREAK_RANGE = 1..30
+    val LONG_BREAK_RANGE = 5..60
+    val CYCLE_RANGE = 2..8
+
+    data class Preset(val name: String, val focus: Int, val shortBreak: Int, val longBreak: Int, val every: Int)
+
+    val presets = listOf(
+        Preset("Doux 10/5", 10, 5, 10, 3),
+        Preset("Court 15/3", 15, 3, 10, 4),
+        Preset("Classique 25/5", 25, 5, 15, 4),
+        Preset("Long 45/10", 45, 10, 20, 3),
+    )
+
+    fun durationMinutes(phase: PomodoroPhase, s: PomodoroState): Int = when (phase) {
+        PomodoroPhase.FOCUS -> s.focusMinutes
+        PomodoroPhase.SHORT_BREAK -> s.shortBreakMinutes
+        PomodoroPhase.LONG_BREAK -> s.longBreakMinutes
+    }
+
+    fun durationMillis(phase: PomodoroPhase, s: PomodoroState): Long = durationMinutes(phase, s) * 60_000L
+
+    /**
+     * Phase suivante : après une session de concentration, pause courte, ou pause longue
+     * toutes les [every] sessions ; après une pause, retour à la concentration.
+     */
+    fun nextPhase(finished: PomodoroPhase, completedInCycle: Int, every: Int): PomodoroPhase = when (finished) {
+        PomodoroPhase.FOCUS ->
+            if (completedInCycle > 0 && completedInCycle % every == 0) PomodoroPhase.LONG_BREAK else PomodoroPhase.SHORT_BREAK
+        else -> PomodoroPhase.FOCUS
+    }
+
+    /** Temps restant affiché, qu'une phase soit en cours, en pause ou pas encore commencée. */
+    fun remainingMillis(s: PomodoroState, now: Long): Long = when {
+        s.running && s.endsAt != null -> (s.endsAt - now).coerceAtLeast(0)
+        s.pausedRemainingMs != null -> s.pausedRemainingMs
+        else -> durationMillis(s.phase, s)
+    }
+
+    fun sanitize(s: PomodoroState): PomodoroState = s.copy(
+        focusMinutes = s.focusMinutes.coerceIn(FOCUS_RANGE),
+        shortBreakMinutes = s.shortBreakMinutes.coerceIn(SHORT_BREAK_RANGE),
+        longBreakMinutes = s.longBreakMinutes.coerceIn(LONG_BREAK_RANGE),
+        sessionsBeforeLongBreak = s.sessionsBeforeLongBreak.coerceIn(CYCLE_RANGE),
+    )
+
+    /**
+     * Durée de concentration suggérée selon le mode du jour (§06) ; toujours modifiable.
+     * Aucune session n'est suggérée en mode Pause.
+     */
+    fun suggestedFocusMinutes(mode: DayMode): Int? = when (mode) {
+        DayMode.PRESERVATION -> 10
+        DayMode.PROGRESSION_DOUCE -> 20
+        DayMode.CONSOLIDATION -> 30
+        DayMode.PAUSE -> null
+    }
+
+    fun format(ms: Long): String {
+        val total = (ms + 999) / 1000
+        return "%d:%02d".format(total / 60, total % 60)
+    }
+}

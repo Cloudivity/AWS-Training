@@ -44,6 +44,23 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
   bilan hebdomadaire descriptif (jours avec action initiée, activités utiles / neutres / coûteuses, comparaison des
   modes, obstacles, **une seule** modification proposée), graphique de tendances 7/28 jours, export **PDF** et **CSV**.
 
+### Ajouts de la version 1.1
+- **Pomodoro (onglet Focus)** : durées réglables de la concentration (5–90 min), de la pause courte (1–30 min),
+  de la pause longue (5–60 min) et du nombre de sessions avant la pause longue (2–8) ; préréglages
+  (10/5, 15/3, 25/5, 45/10) et durée suggérée selon le mode du jour ; enchaînement automatique des pauses et/ou des
+  sessions au choix ; tâche liée ; pause, reprise, arrêt et « passer » sans sanction. Le minuteur est persistant :
+  il continue écran éteint ou application fermée (alarme exacte, compte à rebours dans la notification avec actions
+  Pause / Arrêter, reprogrammation après redémarrage). Pendant une session, les autres rappels sont suspendus (EF-04),
+  et l'alerte de fin reste silencieuse pendant les heures de repos.
+- **Gestion de tâches (onglet Tâches)** : ajout rapide en une ligne, vues Aujourd'hui / À venir / Sans date / Toutes /
+  Terminées, filtre par projet, tri (priorité, date, durée, création), recherche, section neutre « À reprendre »
+  (jamais « en retard »), fiche détaillée (notes, première étape, date prévue, échéance, répétition quotidienne /
+  jours ouvrés / hebdomadaire / mensuelle, durée, importance, contexte, projet, dépendance, sous-étapes, pomodoros
+  réalisés), actions rapides (aide au démarrage, pomodoro, priorité du jour, report, planification dans l'agenda),
+  annulation après « terminer », effacement des tâches terminées.
+- Bilan hebdomadaire et export professionnel enrichis du nombre de sessions de concentration.
+- Mise à jour sans perte de données depuis la 1.0 (migration Room 1 → 2 testée).
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -74,9 +91,11 @@ app/src/main/java/com/neurocompass/app/
 │   ├── Coach.kt / Safety.kt coach local, détection de détresse, ressources d'aide
 │   ├── WeeklyReport.kt      bilan hebdomadaire descriptif
 │   ├── Exporter.kt          CSV / JSON, export professionnel sans santé
+│   ├── Pomodoro.kt          règles du minuteur (phases, cycle, durées)
+│   ├── TaskQueries.kt       vues, tri, recherche et récurrence des tâches
 │   └── SpacedRepetition.kt  révisions espacées
-├── data/            Room + SQLCipher, entités du §10, dépôt, gestion de clé Keystore, données initiales
-├── notifications/   WorkManager : check-in facultatif et rendez-vous essentiels
+├── data/            Room + SQLCipher, entités du §10, dépôt, Pomodoro, gestion de clé Keystore, données initiales
+├── notifications/   WorkManager (check-in, rendez-vous essentiels) et alarmes du Pomodoro
 └── ui/              Jetpack Compose : navigation, thème, écrans
 ```
 
@@ -105,7 +124,10 @@ Pour une version release signée, configurer une clé de signature (`signingConf
   refus sans sanction ni notification accrue ; « lire 60 pages de DAT-G » → « ouvrir le fichier » ; aucune donnée de
   santé dans l'export professionnel ; rien après l'heure du coucher ; fonctionnement sans IA ; pause sans justification).
 - `EngineTest` : moteur, réduction de tâches, agenda, notifications, coach, révisions, bilan.
-- `AppSmokeTest` (Robolectric) : parcours complet de l'interface, de l'accueil initial jusqu'au mode pause.
+- `TasksAndPomodoroTest`, `PomodoroControllerTest` : règles et machine à états du minuteur, vues et récurrence des tâches.
+- `MigrationTest` : mise à jour 1.0 → 1.1 sans perte de données.
+- `AppSmokeTest` (Robolectric) : parcours complet de l'interface, de l'accueil initial jusqu'au mode pause,
+  incluant l'ajout rapide de tâche et un cycle Pomodoro.
 
 Robolectric télécharge un runtime Android au premier lancement. Derrière un réseau restreint, le pré-télécharger
 puis exporter `ROBOLECTRIC_DEPS_DIR=<dossier>` (voir `app/build.gradle.kts`).

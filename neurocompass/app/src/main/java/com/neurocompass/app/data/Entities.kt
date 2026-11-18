@@ -1,5 +1,6 @@
 package com.neurocompass.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -13,9 +14,11 @@ import com.neurocompass.app.core.Energy
 import com.neurocompass.app.core.EvidenceLevel
 import com.neurocompass.app.core.HabitOutcome
 import com.neurocompass.app.core.HabitPlanStatus
+import com.neurocompass.app.core.PomodoroPhase
 import com.neurocompass.app.core.ProjectDomain
 import com.neurocompass.app.core.ProjectStatus
 import com.neurocompass.app.core.RecResponse
+import com.neurocompass.app.core.Recurrence
 import com.neurocompass.app.core.TaskContext
 import com.neurocompass.app.core.TaskStatus
 import kotlinx.serialization.Serializable
@@ -129,6 +132,16 @@ data class Task(
     val createdAt: Long = 0,
     val startedAt: Long? = null,
     val completedAt: Long? = null,
+    // --- Version 2 : gestion de tâches enrichie ---
+    @ColumnInfo(defaultValue = "")
+    val notes: String = "",
+    /** 1 = basse, 2 = normale, 3 = haute. */
+    @ColumnInfo(defaultValue = "2")
+    val importance: Int = 2,
+    /** Échéance éventuelle (epochDay), distincte de la date prévue. */
+    val deadlineDay: Long? = null,
+    @ColumnInfo(defaultValue = "AUCUNE")
+    val recurrence: Recurrence = Recurrence.AUCUNE,
 )
 
 /** Fiche d'habitude (§05 « Structure d'une fiche d'habitude »). */
@@ -278,3 +291,47 @@ data class WeeklyReflection(
     val proposedChange: String = "",
     val changeAccepted: Boolean? = null,
 )
+
+/**
+ * Minuteur Pomodoro : réglages et état courant (une seule ligne, id = 1).
+ * L'état est persisté pour survivre à la fermeture de l'application.
+ */
+@Serializable
+@Entity(tableName = "pomodoro_state")
+data class PomodoroState(
+    @PrimaryKey val id: Int = 1,
+    val focusMinutes: Int = 25,
+    val shortBreakMinutes: Int = 5,
+    val longBreakMinutes: Int = 15,
+    val sessionsBeforeLongBreak: Int = 4,
+    val autoStartBreaks: Boolean = true,
+    val autoStartFocus: Boolean = false,
+    val alertEnabled: Boolean = true,
+    val vibrate: Boolean = true,
+    /** Phase en cours, ou prochaine phase si le minuteur est arrêté. */
+    val phase: PomodoroPhase = PomodoroPhase.FOCUS,
+    val running: Boolean = false,
+    val endsAt: Long? = null,
+    val pausedRemainingMs: Long? = null,
+    val completedInCycle: Int = 0,
+    val taskId: Long? = null,
+    val currentSessionId: Long? = null,
+)
+
+/** Historique des sessions du minuteur (concentration et pauses). */
+@Serializable
+@Entity(tableName = "focus_session", indices = [Index("epochDay"), Index("taskId")])
+data class FocusSession(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val taskId: Long? = null,
+    val phase: PomodoroPhase,
+    val plannedMinutes: Int,
+    val actualSeconds: Int = 0,
+    val startedAt: Long,
+    val endedAt: Long? = null,
+    val completed: Boolean = false,
+)
+
+/** Statistique agrégée des sessions de concentration terminées pour une tâche. */
+data class TaskFocusStat(val taskId: Long, val sessions: Int, val seconds: Long)

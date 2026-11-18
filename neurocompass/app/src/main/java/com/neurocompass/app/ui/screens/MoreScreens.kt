@@ -60,6 +60,7 @@ fun MoreScreen(nav: NavController) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val entries = listOf(
+                Triple("Habitudes", "Catalogue par niveau de preuve, essais en version minimale", Routes.HABITS),
                 Triple("Check-in", "Envie, plaisir, fatigue, concentration — facultatif", Routes.CHECKIN),
                 Triple("Aide-moi à commencer", "2 minutes, 30 secondes ou une simple préparation", Routes.start()),
                 Triple("Bilan", "Tendances, activités utiles, export PDF/CSV", Routes.REPORT),

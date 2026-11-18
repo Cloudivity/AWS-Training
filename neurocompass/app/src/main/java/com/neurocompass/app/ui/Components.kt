@@ -1,5 +1,6 @@
 package com.neurocompass.app.ui
 
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -276,4 +277,27 @@ fun EmptyHint(text: String) {
 @Composable
 fun PrimaryTextButton(text: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(), modifier = Modifier.heightIn(min = 48.dp)) { Text(text) }
+}
+
+/** Sélecteur de date natif, avec possibilité de retirer la date. */
+@Composable
+fun DateField(label: String, epochDay: Long?, onChange: (Long?) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        OutlinedButton(
+            onClick = {
+                val d = java.time.LocalDate.ofEpochDay(epochDay ?: java.time.LocalDate.now().toEpochDay())
+                DatePickerDialog(context, { _, y, m, day -> onChange(java.time.LocalDate.of(y, m + 1, day).toEpochDay()) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Text(
+                "$label : " + (epochDay?.let {
+                    java.time.LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.FRENCH))
+                } ?: "—"),
+            )
+        }
+        if (epochDay != null) TextButton(onClick = { onChange(null) }) { Text("Retirer") }
+    }
 }

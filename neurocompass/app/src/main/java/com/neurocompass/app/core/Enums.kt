@@ -175,3 +175,36 @@ enum class NotificationLevel(val label: String) {
     REDUIT("Réduit"),
     NORMAL("Normal"),
 }
+
+/** Phases du minuteur Pomodoro. */
+@Serializable
+enum class PomodoroPhase(val label: String) {
+    FOCUS("Concentration"),
+    SHORT_BREAK("Pause courte"),
+    LONG_BREAK("Pause longue"),
+    ;
+
+    val isBreak: Boolean get() = this != FOCUS
+}
+
+/** Récurrence d'une tâche : à la complétion, l'occurrence suivante est créée. */
+@Serializable
+enum class Recurrence(val label: String) {
+    AUCUNE("Aucune"),
+    QUOTIDIENNE("Chaque jour"),
+    JOURS_OUVRES("Jours ouvrés"),
+    HEBDOMADAIRE("Chaque semaine"),
+    MENSUELLE("Chaque mois"),
+}
+
+/** Importance d'une tâche (1 à 3). */
+object Importance {
+    const val BASSE = 1
+    const val NORMALE = 2
+    const val HAUTE = 3
+    fun label(v: Int): String = when (v) {
+        BASSE -> "Basse"
+        HAUTE -> "Haute"
+        else -> "Normale"
+    }
+}

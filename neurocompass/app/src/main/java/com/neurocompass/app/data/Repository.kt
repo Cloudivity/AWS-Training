@@ -14,6 +14,7 @@ import com.neurocompass.app.core.HabitOutcome
 import com.neurocompass.app.core.HabitPlanStatus
 import com.neurocompass.app.core.RecResponse
 import com.neurocompass.app.core.SpacedRepetition
+import com.neurocompass.app.core.TaskQueries
 import com.neurocompass.app.core.TaskStatus
 import com.neurocompass.app.core.WeeklyReport
 import com.neurocompass.app.core.WeeklyReportBuilder
@@ -54,9 +55,13 @@ sealed interface ScheduleResult {
 class Repository(
     private val db: AppDatabase,
     private val reminders: ReminderGateway,
+    pomodoroAlarms: PomodoroAlarmGateway,
     val clock: AppClock = AppClock(),
 ) {
     private val dao = db.dao()
+
+    /** Minuteur Pomodoro (durées réglables, état persistant). */
+    val pomodoro = PomodoroController(dao, clock, pomodoroAlarms)
 
     /** Sérialise la génération des blocs d'agenda (évite les doublons). */
     private val blocksMutex = Mutex()
@@ -240,10 +245,43 @@ class Repository(
         dao.updateTask(t.copy(status = TaskStatus.EN_COURS, startedAt = t.startedAt ?: clock.nowMillis()))
     }
 
-    suspend fun completeTask(id: Long) {
-        val t = dao.getTask(id) ?: return
-        dao.updateTask(t.copy(status = TaskStatus.FAITE, completedAt = clock.nowMillis(), startedAt = t.startedAt ?: clock.nowMillis()))
+    /** Termine une tâche ; si elle est récurrente, crée l'occurrence suivante. Retourne sa date. */
+    suspend fun completeTask(id: Long): Long? {
+        val t = dao.getTask(id) ?: return null
+        if (t.status == TaskStatus.FAITE) return null
+        val now = clock.nowMillis()
+        dao.updateTask(t.copy(status = TaskStatus.FAITE, completedAt = now, startedAt = t.startedAt ?: now))
+        val next = TaskQueries.nextInstance(t, today(), now) ?: return null
+        dao.insertTask(next)
+        return next.plannedDay
     }
+
+    /** Ajout rapide (capture en une ligne). */
+    suspend fun quickAddTask(title: String, plannedDay: Long?, projectId: Long? = null): Long {
+        val project = projectId?.let { id -> dao.allProjects().firstOrNull { it.id == id } }
+        return dao.insertTask(
+            Task(
+                title = title.trim(),
+                plannedDay = plannedDay,
+                projectId = projectId,
+                isProfessional = project?.domain == com.neurocompass.app.core.ProjectDomain.PROFESSIONNEL,
+                durationMinutes = 25,
+                createdAt = clock.nowMillis(),
+            ),
+        )
+    }
+
+    /** Change la date prévue sans compter de report ni de pénalité. */
+    suspend fun setPlannedDay(id: Long, day: Long?) {
+        val t = dao.getTask(id) ?: return
+        dao.updateTask(t.copy(plannedDay = day, status = if (t.status == TaskStatus.REPORTEE) TaskStatus.A_FAIRE else t.status))
+    }
+
+    suspend fun clearClosedTasks() = dao.deleteClosedTasks()
+
+    fun taskFocusStats(): Flow<Map<Long, TaskFocusStat>> = dao.observeTaskFocusStats().map { list -> list.associateBy { it.taskId } }
+
+    fun focusSessionsBetween(from: Long, to: Long): Flow<List<FocusSession>> = dao.observeFocusSessionsBetween(from, to)
 
     suspend fun reopenTask(id: Long) {
         val t = dao.getTask(id) ?: return
@@ -642,6 +680,7 @@ class Repository(
             habits = dao.allHabitDefinitions(),
             audits = dao.auditsBetween(from, to),
             cards = dao.allCards(),
+            focusSessions = dao.focusSessionsBetween(from, to),
         )
     }
 
@@ -669,17 +708,21 @@ class Repository(
             consents = dao.allConsents(),
             cards = dao.allCards(),
             reflections = dao.allReflections(),
+            pomodoro = dao.getPomodoro(),
+            focusSessions = dao.allFocusSessions(),
         )
         return if (includeHealth) s else Exporter.withoutHealthData(s)
     }
 
-    suspend fun professionalCsv(): String = Exporter.professionalCsv(dao.allProjects(), dao.allTasks())
+    suspend fun professionalCsv(): String =
+        Exporter.professionalCsv(dao.allProjects(), dao.allTasks(), focusStats = dao.taskFocusStats().associateBy { it.taskId })
     suspend fun checkInsCsv(): String = Exporter.checkInsCsv(dao.allCheckIns())
     suspend fun experiencesCsv(): String = Exporter.experiencesCsv(dao.allExperiences())
 
     /** US-07 : suppression de toutes les données personnelles. */
     suspend fun wipeAll() {
         reminders.cancelAll()
+        pomodoro.cancelSystemAlarms()
         withContext(Dispatchers.IO) { db.clearAllTables() }
         ensureSeeded()
     }

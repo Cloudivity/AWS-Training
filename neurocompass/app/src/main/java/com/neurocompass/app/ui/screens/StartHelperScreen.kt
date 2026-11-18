@@ -180,6 +180,11 @@ class StartViewModel(private val repo: Repository, taskId: Long?, initialText: S
         task?.let { repo.setFirstStep(it.id, step) }
     }
 
+    fun pomodoro(onStarted: () -> Unit) = viewModelScope.launch {
+        repo.pomodoro.startFocusFor(task?.id)
+        onStarted()
+    }
+
     fun split(titles: List<String>, onDone: () -> Unit) = viewModelScope.launch {
         task?.let { repo.addSubtasks(it.id, titles) }
         onDone()
@@ -291,6 +296,8 @@ fun StartHelperScreen(nav: NavController, taskId: Long?, text: String) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SoftButton("Garder cette étape comme 1re étape", onClick = { vm.saveFirstStep(step) })
                                 SoftButton("Découper en sous-étapes", onClick = { showSplit = true })
+                                SoftButton("Lancer un pomodoro", onClick = { vm.pomodoro { nav.navigateTab(Routes.FOCUS) } })
+                                SoftButton("Fiche de la tâche", onClick = { nav.navigate(Routes.task(t.id)) })
                             }
                         }
                     }

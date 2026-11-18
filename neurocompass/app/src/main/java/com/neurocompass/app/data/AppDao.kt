@@ -261,6 +261,49 @@ interface AppDao {
     @Delete
     suspend fun deleteCard(card: RevisionCard)
 
+    @Query("DELETE FROM task WHERE status IN ('FAITE','ABANDONNEE')")
+    suspend fun deleteClosedTasks()
+
+    // --- Pomodoro ---------------------------------------------------------------------------
+    @Query("SELECT * FROM pomodoro_state WHERE id = 1")
+    fun observePomodoro(): Flow<PomodoroState?>
+
+    @Query("SELECT * FROM pomodoro_state WHERE id = 1")
+    suspend fun getPomodoro(): PomodoroState?
+
+    @Upsert
+    suspend fun upsertPomodoro(state: PomodoroState)
+
+    @Insert
+    suspend fun insertFocusSession(session: FocusSession): Long
+
+    @Query("SELECT * FROM focus_session WHERE id = :id")
+    suspend fun getFocusSession(id: Long): FocusSession?
+
+    @Update
+    suspend fun updateFocusSession(session: FocusSession)
+
+    @Query("SELECT * FROM focus_session WHERE epochDay BETWEEN :from AND :to ORDER BY startedAt")
+    fun observeFocusSessionsBetween(from: Long, to: Long): Flow<List<FocusSession>>
+
+    @Query("SELECT * FROM focus_session WHERE epochDay BETWEEN :from AND :to")
+    suspend fun focusSessionsBetween(from: Long, to: Long): List<FocusSession>
+
+    @Query("SELECT * FROM focus_session")
+    suspend fun allFocusSessions(): List<FocusSession>
+
+    @Query(
+        "SELECT taskId, COUNT(*) AS sessions, SUM(actualSeconds) AS seconds FROM focus_session " +
+            "WHERE completed = 1 AND phase = 'FOCUS' AND taskId IS NOT NULL GROUP BY taskId",
+    )
+    fun observeTaskFocusStats(): Flow<List<TaskFocusStat>>
+
+    @Query(
+        "SELECT taskId, COUNT(*) AS sessions, SUM(actualSeconds) AS seconds FROM focus_session " +
+            "WHERE completed = 1 AND phase = 'FOCUS' AND taskId IS NOT NULL GROUP BY taskId",
+    )
+    suspend fun taskFocusStats(): List<TaskFocusStat>
+
     // --- Bilan ------------------------------------------------------------------------------
     @Query("SELECT * FROM weekly_reflection WHERE weekStartDay = :week")
     suspend fun getReflection(week: Long): WeeklyReflection?

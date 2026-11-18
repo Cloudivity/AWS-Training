@@ -2,7 +2,9 @@ package com.neurocompass.app
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -10,7 +12,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.neurocompass.app.data.AppDatabase
+import com.neurocompass.app.core.PomodoroPhase
 import com.neurocompass.app.data.PlanBlock
+import com.neurocompass.app.data.PomodoroAlarmGateway
 import com.neurocompass.app.data.ReminderGateway
 import com.neurocompass.app.data.UserProfile
 import org.junit.Rule
@@ -20,7 +24,15 @@ import org.robolectric.annotation.Config
 
 /** Application de test : base Room en mémoire (sans SQLCipher natif) et rappels factices. */
 class TestApp : NeuroCompassApp() {
-    override fun createContainer(): AppContainer = AppContainer(this, AppDatabase.inMemory(this), NoopReminders)
+    override fun createContainer(): AppContainer = AppContainer(this, AppDatabase.inMemory(this), NoopReminders, NoopPomodoroAlarms)
+}
+
+object NoopPomodoroAlarms : PomodoroAlarmGateway {
+    override fun schedule(endsAt: Long) = Unit
+    override fun cancel() = Unit
+    override fun showRunning(phase: PomodoroPhase, endsAt: Long, taskTitle: String?) = Unit
+    override fun clearRunning() = Unit
+    override fun notifyFinished(title: String, text: String, silent: Boolean, vibrate: Boolean) = Unit
 }
 
 object NoopReminders : ReminderGateway {
@@ -91,10 +103,24 @@ class AppSmokeTest {
         waitFor("Réveil, hydratation, bref point sur l'état")
         waitFor("Replanifier sans sanction")
 
+        // Gestion de tâches : ajout rapide, fiche détaillée.
+        click("Tâches")
+        waitFor("Ajouter une tâche…")
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("Préparer la réunion Citrix")
+        rule.onAllNodesWithContentDescription("Ajouter")[0].performClick()
+        click("Préparer la réunion Citrix")
+        waitFor("Intitulé")
+        click("Haute")
+        click("Chaque semaine")
+        click("Enregistrer")
+        waitFor("importance haute", substring = true)
+        waitFor("chaque semaine", substring = true)
+
         // Projets → tâche → Aide-moi à commencer.
         click("Projets")
         click("DAT-G")
-        click("Lire 60 pages de DAT-G")
+        rule.onAllNodesWithContentDescription("Actions sur Lire 60 pages de DAT-G")[0].performClick()
+        click("Aide-moi à commencer")
         waitFor("Version 2 minutes")
         click("Encore plus petit")
         waitFor("Ouvrir le fichier DAT-G")
@@ -105,7 +131,21 @@ class AppSmokeTest {
         click("Retour à l'accueil")
         waitFor("Mode du jour")
 
-        // Habitudes.
+        // Pomodoro avec durées réglables.
+        click("Focus")
+        waitFor("Démarrer · 25 min")
+        click("Court 15/3")
+        waitFor("Démarrer · 15 min")
+        click("Démarrer · 15 min")
+        waitFor("Pause")
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("en cours", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        click("Pause")
+        waitFor("Reprendre")
+        click("Arrêter")
+        waitFor("Démarrer · 15 min")
+
+        // Habitudes (depuis « Plus »).
+        click("Plus")
         click("Habitudes")
         click("Une petite activité signifiante")
         waitFor("PRÉCAUTIONS")
@@ -115,9 +155,9 @@ class AppSmokeTest {
         click("Pas pour moi")
         waitFor("Statut actuel : Pas pour moi")
         back()
+        back()
 
         // Écrans secondaires.
-        click("Plus")
         click("Bilan")
         waitFor("Activités")
         back()
