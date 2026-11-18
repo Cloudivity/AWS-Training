@@ -1,0 +1,177 @@
+package com.neurocompass.app.core
+
+import kotlinx.serialization.Serializable
+
+/** Modes possibles du moteur adaptatif (cahier des charges §06). */
+@Serializable
+enum class DayMode(val label: String, val description: String) {
+    PRESERVATION(
+        "Préservation",
+        "Une tâche essentielle facultative, soutien au repos, aucune notification insistante.",
+    ),
+    PROGRESSION_DOUCE(
+        "Progression douce",
+        "Un bloc de 10 à 25 min et une activité de récupération.",
+    ),
+    CONSOLIDATION(
+        "Consolidation",
+        "Un à deux blocs de 25 à 45 min avec une pause protégée.",
+    ),
+    PAUSE(
+        "Pause",
+        "Optimisation arrêtée. Rien à justifier : seulement l'essentiel.",
+    ),
+}
+
+@Serializable
+enum class DayType(val label: String) {
+    TELETRAVAIL("Télétravail"),
+    BUREAU("Bureau"),
+    REPOS("Repos"),
+}
+
+/** Niveau de preuve d'une habitude (§05) : (a) recommandé, (b) plausible, (c) inspiration. */
+@Serializable
+enum class EvidenceLevel(val code: String, val label: String, val explanation: String) {
+    RECOMMANDE(
+        "A",
+        "Appuyé par des recommandations",
+        "Pratique soutenue par des recommandations cliniques ou des études. " +
+            "L'efficacité individuelle n'est pas garantie.",
+    ),
+    PLAUSIBLE(
+        "B",
+        "Technique plausible",
+        "Technique comportementale pragmatique et plausible, sans preuve spécifique pour ta situation.",
+    ),
+    INSPIRATION(
+        "C",
+        "Inspiration non validée",
+        "Routine personnelle ou médiatique sans validation spécifique. " +
+            "À expérimenter librement : ce n'est pas un traitement.",
+    ),
+}
+
+@Serializable
+enum class Energy(val label: String) { BASSE("Basse"), MOYENNE("Moyenne"), ELEVEE("Élevée") }
+
+@Serializable
+enum class Place(val label: String) { DOMICILE("Domicile"), BUREAU("Bureau"), TRAJET("Trajet") }
+
+@Serializable
+enum class TaskContext(val label: String) {
+    PARTOUT("Partout"),
+    DOMICILE("Domicile"),
+    BUREAU("Bureau"),
+    TRAJET("Trajet"),
+}
+
+@Serializable
+enum class TaskStatus(val label: String) {
+    A_FAIRE("À faire"),
+    EN_COURS("En cours"),
+    FAITE("Faite"),
+    REPORTEE("Reportée"),
+    ABANDONNEE("Retirée"),
+    ;
+
+    val isOpen: Boolean get() = this == A_FAIRE || this == EN_COURS || this == REPORTEE
+}
+
+@Serializable
+enum class ProjectDomain(val label: String) {
+    PROFESSIONNEL("Professionnel"),
+    APPRENTISSAGE("Apprentissage"),
+    PERSONNEL("Personnel"),
+}
+
+@Serializable
+enum class ProjectStatus(val label: String) { ACTIF("Actif"), EN_PAUSE("En pause"), TERMINE("Terminé") }
+
+@Serializable
+enum class BlockKind(val label: String) {
+    SOMMEIL("Sommeil protégé"),
+    ROUTINE("Routine"),
+    SANTE("Santé"),
+    APPRENTISSAGE("Apprentissage"),
+    FOCUS("Session focalisée"),
+    PAUSE("Pause"),
+    COMMUNICATION("Communication"),
+    TRAVAIL("Travail"),
+    TRAJET("Trajet"),
+    FAMILLE("Relations"),
+    DECONNEXION("Déconnexion"),
+    RENDEZ_VOUS("Rendez-vous"),
+    TACHE("Tâche"),
+    LIBRE("Libre"),
+}
+
+@Serializable
+enum class HabitPlanStatus(val label: String) {
+    ACTIVE("En essai"),
+    EN_PAUSE("En pause"),
+    REFUSEE("Pas pour moi"),
+    ARRETEE("Arrêtée"),
+}
+
+@Serializable
+enum class Cadence(val label: String) {
+    QUOTIDIENNE("Chaque jour"),
+    JOURS_OUVRES("Jours ouvrés"),
+    HEBDOMADAIRE("Une fois par semaine"),
+    LIBRE("Quand je veux"),
+}
+
+@Serializable
+enum class HabitOutcome(val label: String) {
+    FAIT("Fait"),
+    PARTIEL("Version minimale"),
+    PAS_AUJOURDHUI("Pas aujourd'hui"),
+}
+
+@Serializable
+enum class ActivityCategory(val label: String) {
+    TACHE("Tâche"),
+    HABITUDE("Habitude"),
+    SANTE("Santé / activité douce"),
+    PERSONNEL("Moment personnel"),
+    APPRENTISSAGE("Apprentissage"),
+}
+
+@Serializable
+enum class RecResponse(val label: String) {
+    ACCEPTEE("Acceptée"),
+    REDUITE("Réduite"),
+    REPORTEE("Reportée"),
+    REFUSEE("Refusée"),
+}
+
+@Serializable
+enum class ConsentType(val label: String, val purpose: String) {
+    BIEN_ETRE(
+        "Données de bien-être",
+        "Enregistrer localement check-ins (motivation, plaisir, fatigue, concentration, sommeil) " +
+            "pour adapter les suggestions.",
+    ),
+    TRACABILITE_DETAILLEE(
+        "Traçabilité détaillée",
+        "Conserver les données utilisées par chaque recommandation (sinon seule la règle est gardée).",
+    ),
+    NOTIFICATIONS(
+        "Rappels",
+        "Recevoir des rappels discrets, toujours suspendus pendant le repos, la pause et la concentration.",
+    ),
+    IA(
+        "Coach IA distant",
+        "Envoyer des messages à un service d'IA externe. Non disponible dans cette version : le coach reste local.",
+    ),
+}
+
+enum class SuggestionKind { TACHE, HABITUDE, RECUPERATION, REPOS, AIDE }
+
+enum class NotificationLevel(val label: String) {
+    ESSENTIEL_SEULEMENT("Essentiel seulement"),
+    MINIMAL("Minimal"),
+    REDUIT("Réduit"),
+    NORMAL("Normal"),
+}

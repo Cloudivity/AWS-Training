@@ -1,0 +1,51 @@
+package com.neurocompass.app.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+
+@Database(
+    entities = [
+        UserProfile::class,
+        DailyCheckIn::class,
+        PlanDay::class,
+        Project::class,
+        Task::class,
+        HabitDefinition::class,
+        HabitPlan::class,
+        HabitLog::class,
+        ActivityExperience::class,
+        PlanBlock::class,
+        RecommendationAudit::class,
+        ConsentRecord::class,
+        RevisionCard::class,
+        WeeklyReflection::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun dao(): AppDao
+
+    companion object {
+        const val NAME = "neurocompass.db"
+
+        /**
+         * Base chiffrée au repos (SEC-01) avec SQLCipher. La phrase secrète est générée
+         * aléatoirement et protégée par une clé matérielle Android Keystore.
+         */
+        fun open(context: Context): AppDatabase {
+            System.loadLibrary("sqlcipher")
+            val passphrase = DatabaseKeyManager(context).getOrCreatePassphrase(NAME)
+            return Room.databaseBuilder(context, AppDatabase::class.java, NAME)
+                .openHelperFactory(SupportOpenHelperFactory(passphrase))
+                .build()
+        }
+
+        /** Base en mémoire, non chiffrée, réservée aux tests. */
+        fun inMemory(context: Context): AppDatabase =
+            Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+    }
+}

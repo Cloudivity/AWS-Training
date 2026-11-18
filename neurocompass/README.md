@@ -1,0 +1,119 @@
+# NeuroCompass — application Android (MVP)
+
+Assistant personnel adaptatif pour l'anhédonie, le TDAH, la gestion de l'énergie et la reprise de routines,
+développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 novembre 2026).
+
+> Outil d'accompagnement et de suivi, **sans fonction de diagnostic ni promesse thérapeutique**.
+> Il ne remplace pas un professionnel de santé.
+
+## Choix structurants
+
+| Sujet | Décision prise pour ce MVP | Raison |
+|---|---|---|
+| Plateforme | Application Android native (Kotlin, Jetpack Compose, Material 3) | Demande explicite ; le cahier proposait une PWA |
+| Hébergement (§13) | **Local-first, 100 % sur l'appareil** | Aucune permission INTERNET : rien ne peut sortir du téléphone |
+| Chiffrement (SEC-01) | Base Room chiffrée avec **SQLCipher**, clé aléatoire protégée par l'**Android Keystore** | Chiffrement au repos sans mot de passe à retenir |
+| Sauvegardes | Exclues des sauvegardes cloud et des transferts d'appareil | Données de santé |
+| Coach IA (Phase 2) | **Coach local déterministe** ; point d'extension `RemoteCoach` prévu, désactivé | EF-07 : l'IA n'est jamais indispensable ; SEC-03 |
+| Sommeil (§13) | Déclaratif uniquement | Pas de capteurs ni d'interprétation médicale |
+| Connecteurs Microsoft 365 / santé | Non inclus (Phase 4) | Nécessitent l'accord de l'employeur (PSSI) |
+| Questionnaires SHAPS / ASRS | Non inclus | Licences et cadre d'usage à vérifier (§08) |
+
+## Fonctionnalités livrées
+
+### Modules (§04)
+- **M01 · Cockpit quotidien** : type de journée (télétravail / bureau / repos), mode du jour avec « Pourquoi ? »,
+  **une seule prochaine action** (EF-02), au plus 3 priorités, rendez-vous essentiels, Préservation en 1 clic (US-01),
+  raccourci Pause.
+- **M02 · Observatoire** : check-in en moins de 60 s, 4 curseurs **tous facultatifs** (envie d'agir, plaisir ressenti,
+  fatigue, concentration) + sommeil, note et signal de détresse en option ; bouton « Passer » sans conséquence.
+- **M03 · Assistant TDAH — « Aide-moi à commencer »** : version 2 minutes → 30 secondes → simple préparation (EF-03),
+  minuteur facultatif, session de concentration (rappels suspendus), arrêt sans sanction, point de reprise après
+  interruption, découpage en sous-étapes, retour facultatif avant/après (effort, plaisir, sens).
+- **M04 · Catalogue d'habitudes** : 17 fiches complètes (source, niveau de preuve A/B/C, déclencheur, durées
+  min/standard/max, énergie, contextes, coût, obstacles, précautions, substitution), filtres preuve / durée / énergie /
+  contexte, essai en version minimale, refus « Pas pour moi » sans pénalité, historique et utilité personnelle.
+- **M05 · Agenda adaptatif** : gabarits télétravail / bureau (trajets) / repos d'après le §07, raccourcis selon le mode,
+  bloc « sommeil protégé », report de 30 min ou au lendemain, rendez-vous essentiels, planification d'une tâche dans le
+  premier créneau libre, « Replanifier sans sanction ».
+- **M06 · Espace professionnel** : projets DAT-G, Citrix, AWS pré-créés ; tâches, sous-étapes, dépendances ;
+  **révisions espacées** (boîtes de Leitner) avec cartes AWS de départ.
+- **M07 · Santé et vie personnelle** : moments choisis (activité douce, récupération, proches) sans objectif chiffré
+  ni suivi des proches.
+- **M08 · Coach et bilan** : coach local (débloquer, réorganiser, expliquer, apprendre, bilan) avec garde-fous ;
+  bilan hebdomadaire descriptif (jours avec action initiée, activités utiles / neutres / coûteuses, comparaison des
+  modes, obstacles, **une seule** modification proposée), graphique de tendances 7/28 jours, export **PDF** et **CSV**.
+
+### Moteur adaptatif (§06)
+Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
+nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
+jamais de compression du sommeil), **RA-04** (3 propositions sans réponse → proposer pause ou fréquence réduite),
+**RA-05** (journée favorable → pas de « dette de productivité »), **RA-06** (détresse → arrêt de l'optimisation et aide
+humaine), ainsi que le jour de repos sans transfert automatique des tâches professionnelles.
+Chaque recommandation est tracée (règle, version, réponse ; données utilisées seulement avec consentement).
+
+### Confidentialité (SEC-01 à SEC-03, US-07)
+Consentements granulaires et historisés, rétention de la traçabilité (30/90/365 j), journal des recommandations,
+export JSON complet ou **sans données de santé**, export professionnel CSV **sans aucune donnée de santé**,
+suppression totale des données.
+
+### Garde-fous (§09)
+Ressources d'aide selon le pays (FR : 3114, 15, 112, SOS Amitié ; BE, CH, CA), contact de confiance choisi,
+aucun conseil sur les médicaments / compléments / PPC, aucune affirmation « dopaminergique », formulations facultatives,
+zéro série cassée ni classement (UX-03).
+
+## Architecture
+
+```
+app/src/main/java/com/neurocompass/app/
+├── core/            Logique métier pure Kotlin, testée sur JVM
+│   ├── AdaptiveEngine.kt    moteur de règles (§06)
+│   ├── TaskShrinker.kt      réduction de tâches (EF-03, RA-02)
+│   ├── DayPlanner.kt        gabarits d'agenda et protection du sommeil (§07, RA-03)
+│   ├── NotificationPolicy.kt silence, pause, concentration, RA-04
+│   ├── Coach.kt / Safety.kt coach local, détection de détresse, ressources d'aide
+│   ├── WeeklyReport.kt      bilan hebdomadaire descriptif
+│   ├── Exporter.kt          CSV / JSON, export professionnel sans santé
+│   └── SpacedRepetition.kt  révisions espacées
+├── data/            Room + SQLCipher, entités du §10, dépôt, gestion de clé Keystore, données initiales
+├── notifications/   WorkManager : check-in facultatif et rendez-vous essentiels
+└── ui/              Jetpack Compose : navigation, thème, écrans
+```
+
+## Construire et installer
+
+Prérequis : JDK 17+ et le SDK Android (plateforme 36).
+
+```bash
+cd neurocompass
+./gradlew assembleDebug          # APK : app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+Ou ouvrir le dossier `neurocompass/` dans Android Studio. Android 8.0 (API 26) minimum.
+
+Pour une version release signée, configurer une clé de signature (`signingConfigs`) puis `./gradlew assembleRelease`
+(minification R8 activée).
+
+## Tests
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+- `AcceptanceTest` : les **7 tests d'acceptation obligatoires** du §12 (fatigue 9/10 → mode doux et ≤ 3 objectifs ;
+  refus sans sanction ni notification accrue ; « lire 60 pages de DAT-G » → « ouvrir le fichier » ; aucune donnée de
+  santé dans l'export professionnel ; rien après l'heure du coucher ; fonctionnement sans IA ; pause sans justification).
+- `EngineTest` : moteur, réduction de tâches, agenda, notifications, coach, révisions, bilan.
+- `AppSmokeTest` (Robolectric) : parcours complet de l'interface, de l'accueil initial jusqu'au mode pause.
+
+Robolectric télécharge un runtime Android au premier lancement. Derrière un réseau restreint, le pré-télécharger
+puis exporter `ROBOLECTRIC_DEPS_DIR=<dossier>` (voir `app/build.gradle.kts`).
+
+## Décisions ouvertes (§13) et suites possibles
+
+- Coach IA distant (Phase 2) : choisir le fournisseur, le niveau d'exposition des données de santé et la politique
+  d'envoi ; brancher une implémentation de `RemoteCoach` (la sécurité reste traitée localement).
+- Synchronisation multi-appareils / version Windows : nécessiterait un serveur ou un export chiffré.
+- Calendrier Microsoft 365 et données de santé (Health Connect) : Phase 4, après validation employeur.
+- Statut réglementaire (REG-01) à qualifier selon les fonctions effectivement livrées.

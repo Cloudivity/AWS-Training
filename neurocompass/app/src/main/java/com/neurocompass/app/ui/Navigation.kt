@@ -1,0 +1,198 @@
+package com.neurocompass.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.neurocompass.app.ui.screens.AgendaScreen
+import com.neurocompass.app.ui.screens.AuditScreen
+import com.neurocompass.app.ui.screens.CheckInScreen
+import com.neurocompass.app.ui.screens.CoachScreen
+import com.neurocompass.app.ui.screens.HabitDetailScreen
+import com.neurocompass.app.ui.screens.HabitsScreen
+import com.neurocompass.app.ui.screens.LifeScreen
+import com.neurocompass.app.ui.screens.MoreScreen
+import com.neurocompass.app.ui.screens.OnboardingScreen
+import com.neurocompass.app.ui.screens.PauseScreen
+import com.neurocompass.app.ui.screens.PrivacyScreen
+import com.neurocompass.app.ui.screens.ProjectDetailScreen
+import com.neurocompass.app.ui.screens.ProjectsScreen
+import com.neurocompass.app.ui.screens.ReportScreen
+import com.neurocompass.app.ui.screens.ReviewScreen
+import com.neurocompass.app.ui.screens.SettingsScreen
+import com.neurocompass.app.ui.screens.StartHelperScreen
+import com.neurocompass.app.ui.screens.TodayScreen
+import kotlinx.coroutines.launch
+import java.net.URLEncoder
+
+object Routes {
+    const val TODAY = "today"
+    const val AGENDA = "agenda"
+    const val PROJECTS = "projects"
+    const val HABITS = "habits"
+    const val MORE = "more"
+    const val CHECKIN = "checkin"
+    const val START = "start"
+    const val PROJECT = "project"
+    const val REVIEW = "review"
+    const val HABIT = "habit"
+    const val REPORT = "report"
+    const val COACH = "coach"
+    const val PRIVACY = "privacy"
+    const val SETTINGS = "settings"
+    const val PAUSE = "pause"
+    const val LIFE = "life"
+    const val AUDIT = "audit"
+
+    /** Aide-moi à commencer, éventuellement pour une tâche ou un texte libre. */
+    fun start(taskId: Long? = null, text: String? = null): String {
+        val t = text?.let { URLEncoder.encode(it, "UTF-8") }.orEmpty()
+        return "$START?taskId=${taskId ?: -1}&text=$t"
+    }
+
+    fun project(id: Long) = "$PROJECT/$id"
+    fun review(projectId: Long) = "$REVIEW/$projectId"
+    fun habit(id: Long) = "$HABIT/$id"
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.TODAY, "Aujourd'hui", Icons.Filled.Home),
+    Tab(Routes.AGENDA, "Agenda", Icons.Filled.DateRange),
+    Tab(Routes.PROJECTS, "Projets", Icons.AutoMirrored.Filled.List),
+    Tab(Routes.HABITS, "Habitudes", Icons.Filled.Favorite),
+    Tab(Routes.MORE, "Plus", Icons.Filled.Menu),
+)
+
+@Composable
+fun NeuroCompassRoot() {
+    val repo = LocalAppContainer.current.repository
+    var ready by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        repo.ensureSeeded()
+        repo.dailyRollover()
+        ready = true
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (ready) scope.launch { repo.dailyRollover() }
+    }
+    val profile by repo.profile.collectAsStateWithLifecycle(initialValue = null)
+    val p = profile
+    when {
+        !ready || p == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        !p.onboardingDone -> OnboardingScreen()
+        else -> MainNavigation()
+    }
+}
+
+fun NavController.navigateTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MainNavigation() {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val current = entry?.destination?.route
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (tabs.any { it.route == current }) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = current == tab.route,
+                            onClick = { nav.navigateTab(tab.route) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = nav,
+            startDestination = Routes.TODAY,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+        ) {
+            composable(Routes.TODAY) { TodayScreen(nav) }
+            composable(Routes.AGENDA) { AgendaScreen(nav) }
+            composable(Routes.PROJECTS) { ProjectsScreen(nav) }
+            composable(Routes.HABITS) { HabitsScreen(nav) }
+            composable(Routes.MORE) { MoreScreen(nav) }
+            composable(Routes.CHECKIN) { CheckInScreen(nav) }
+            composable(
+                "${Routes.START}?taskId={taskId}&text={text}",
+                arguments = listOf(
+                    navArgument("taskId") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("text") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { e ->
+                val taskId = e.arguments?.getLong("taskId")?.takeIf { it > 0 }
+                StartHelperScreen(nav, taskId, e.arguments?.getString("text").orEmpty())
+            }
+            composable(
+                "${Routes.PROJECT}/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { e -> ProjectDetailScreen(nav, e.arguments!!.getLong("id")) }
+            composable(
+                "${Routes.REVIEW}/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { e -> ReviewScreen(nav, e.arguments!!.getLong("id")) }
+            composable(
+                "${Routes.HABIT}/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { e -> HabitDetailScreen(nav, e.arguments!!.getLong("id")) }
+            composable(Routes.REPORT) { ReportScreen(nav) }
+            composable(Routes.COACH) { CoachScreen(nav) }
+            composable(Routes.PRIVACY) { PrivacyScreen(nav) }
+            composable(Routes.SETTINGS) { SettingsScreen(nav) }
+            composable(Routes.PAUSE) { PauseScreen(nav) }
+            composable(Routes.LIFE) { LifeScreen(nav) }
+            composable(Routes.AUDIT) { AuditScreen(nav) }
+        }
+    }
+}
