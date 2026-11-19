@@ -304,6 +304,63 @@ interface AppDao {
     )
     suspend fun taskFocusStats(): List<TaskFocusStat>
 
+    // --- Vide-tête --------------------------------------------------------------------------
+    @Insert
+    suspend fun insertNotes(notes: List<BrainNote>): List<Long>
+
+    @Update
+    suspend fun updateNote(note: BrainNote)
+
+    @Query("DELETE FROM brain_note WHERE id = :id")
+    suspend fun deleteNote(id: Long)
+
+    @Query("SELECT * FROM brain_note WHERE id = :id")
+    suspend fun getNote(id: Long): BrainNote?
+
+    @Query("SELECT * FROM brain_note ORDER BY createdAt DESC")
+    fun observeNotes(): Flow<List<BrainNote>>
+
+    @Query("SELECT * FROM brain_note")
+    suspend fun allNotes(): List<BrainNote>
+
+    @Query("UPDATE brain_note SET status = 'ARCHIVEE', processedAt = :now WHERE status = 'A_TRIER' AND createdAt < :before")
+    suspend fun archiveNotesBefore(before: Long, now: Long): Int
+
+    // --- Restauration d'une sauvegarde ------------------------------------------------------
+    @Query("DELETE FROM user_profile") suspend fun clearProfile()
+    @Query("DELETE FROM daily_checkin") suspend fun clearCheckIns()
+    @Query("DELETE FROM plan_day") suspend fun clearPlanDays()
+    @Query("DELETE FROM project") suspend fun clearProjects()
+    @Query("DELETE FROM task") suspend fun clearTasks()
+    @Query("DELETE FROM habit_definition") suspend fun clearHabitDefinitions()
+    @Query("DELETE FROM habit_plan") suspend fun clearHabitPlans()
+    @Query("DELETE FROM habit_log") suspend fun clearHabitLogs()
+    @Query("DELETE FROM activity_experience") suspend fun clearExperiences()
+    @Query("DELETE FROM plan_block") suspend fun clearBlocks()
+    @Query("DELETE FROM recommendation_audit") suspend fun clearAudits()
+    @Query("DELETE FROM consent_record") suspend fun clearConsents()
+    @Query("DELETE FROM revision_card") suspend fun clearCards()
+    @Query("DELETE FROM weekly_reflection") suspend fun clearReflections()
+    @Query("DELETE FROM pomodoro_state") suspend fun clearPomodoro()
+    @Query("DELETE FROM focus_session") suspend fun clearFocusSessions()
+    @Query("DELETE FROM brain_note") suspend fun clearNotes()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreCheckIns(items: List<DailyCheckIn>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restorePlanDays(items: List<PlanDay>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreProjects(items: List<Project>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreTasks(items: List<Task>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreHabitDefinitions(items: List<HabitDefinition>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreHabitPlans(items: List<HabitPlan>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreHabitLogs(items: List<HabitLog>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreExperiences(items: List<ActivityExperience>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreBlocks(items: List<PlanBlock>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreAudits(items: List<RecommendationAudit>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreConsents(items: List<ConsentRecord>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreCards(items: List<RevisionCard>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreReflections(items: List<WeeklyReflection>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreFocusSessions(items: List<FocusSession>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreNotes(items: List<BrainNote>)
+
     // --- Bilan ------------------------------------------------------------------------------
     @Query("SELECT * FROM weekly_reflection WHERE weekStartDay = :week")
     suspend fun getReflection(week: Long): WeeklyReflection?

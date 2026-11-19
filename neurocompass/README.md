@@ -61,6 +61,23 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
 - Bilan hebdomadaire et export professionnel enrichis du nombre de sessions de concentration.
 - Mise à jour sans perte de données depuis la 1.0 (migration Room 1 → 2 testée).
 
+### Ajouts de la version 1.2
+- **Vide-tête** : déposer en quelques secondes ce qui occupe l'esprit (une ligne = une pensée, étiquette Perso / Pro
+  facultative), depuis l'accueil, l'onglet Tâches, le minuteur (sans quitter la session) ou l'appui long sur l'icône.
+  Tri facultatif, une pensée à la fois : en faire une tâche (titre nettoyé, première étape suggérée, date, projet),
+  plusieurs tâches, « un jour peut-être » ou « c'est réglé ». Pas de compteur culpabilisant ; les pensées non triées
+  depuis 30 jours passent en archives sans être supprimées. Exclu de l'export « sans santé » et de l'export
+  professionnel ; proposition douce d'aide si une pensée exprime une détresse.
+- **Rituels guidés de 2 minutes** : le matin (check-in, priorités, première action prête) et le soir (ce qui a été
+  fait, points de reprise, « demain je commence par… », vide-tête, rappel du coucher). Proposés au bon moment sur
+  l'accueil, jamais imposés.
+- **Sauvegarde chiffrée et restauration** (OPS-01) : fichier `.ncbackup` chiffré en AES-256-GCM avec une clé dérivée
+  du mot de passe (PBKDF2, 210 000 itérations), restauration possible dès l'accueil initial d'un nouveau téléphone.
+- **Robustesse** : changement de jour pris en compte quand l'application reste ouverte, journal d'erreurs local
+  exportable, clé de signature conservée dans le projet (`app/debug.keystore`) pour que chaque version s'installe
+  par-dessus la précédente sans perte de données.
+- Mise à jour sans perte depuis la 1.0 et la 1.1 (migrations Room 1 → 2 → 3 testées).
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -93,6 +110,8 @@ app/src/main/java/com/neurocompass/app/
 │   ├── Exporter.kt          CSV / JSON, export professionnel sans santé
 │   ├── Pomodoro.kt          règles du minuteur (phases, cycle, durées)
 │   ├── TaskQueries.kt       vues, tri, recherche et récurrence des tâches
+│   ├── BrainDump.kt         vide-tête : découpage et suggestion de tâches
+│   ├── Backup.kt            sauvegarde chiffrée (AES-GCM + PBKDF2)
 │   └── SpacedRepetition.kt  révisions espacées
 ├── data/            Room + SQLCipher, entités du §10, dépôt, Pomodoro, gestion de clé Keystore, données initiales
 ├── notifications/   WorkManager (check-in, rendez-vous essentiels) et alarmes du Pomodoro
@@ -125,7 +144,9 @@ Pour une version release signée, configurer une clé de signature (`signingConf
   santé dans l'export professionnel ; rien après l'heure du coucher ; fonctionnement sans IA ; pause sans justification).
 - `EngineTest` : moteur, réduction de tâches, agenda, notifications, coach, révisions, bilan.
 - `TasksAndPomodoroTest`, `PomodoroControllerTest` : règles et machine à états du minuteur, vues et récurrence des tâches.
-- `MigrationTest` : mise à jour 1.0 → 1.1 sans perte de données.
+- `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 sans perte de données.
+- `BrainDumpAndBackupTest`, `BackupRestoreTest` : vide-tête, chiffrement, sauvegarde puis restauration complète,
+  mauvais mot de passe sans modification des données, archivage à 30 jours.
 - `AppSmokeTest` (Robolectric) : parcours complet de l'interface, de l'accueil initial jusqu'au mode pause,
   incluant l'ajout rapide de tâche et un cycle Pomodoro.
 

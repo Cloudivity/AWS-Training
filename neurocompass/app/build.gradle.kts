@@ -16,9 +16,21 @@ android {
         applicationId = "com.neurocompass.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Clé de signature conservée dans le projet : chaque nouvelle version s'installe par-dessus
+    // la précédente sans désinstallation (donc sans perte de données). Clé de développement
+    // standard (mots de passe publics « android ») : usage personnel uniquement.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
@@ -186,6 +187,7 @@ fun TasksScreen(nav: NavController) {
         title = "Tâches",
         snackbar = snackbar,
         actions = {
+            IconButton(onClick = { nav.navigate(Routes.CAPTURE) }) { Icon(Icons.Filled.Create, contentDescription = "Vider ma tête") }
             IconButton(onClick = { nav.navigate(Routes.task()) }) { Icon(Icons.Filled.Add, contentDescription = "Nouvelle tâche détaillée") }
         },
     ) { padding ->

@@ -208,3 +208,17 @@ object Importance {
         else -> "Normale"
     }
 }
+
+/** Sphère d'une pensée déposée dans le vide-tête. */
+@Serializable
+enum class Sphere(val label: String) { PERSO("Perso"), PRO("Pro") }
+
+/** Devenir d'une pensée du vide-tête. Déposer n'engage à rien. */
+@Serializable
+enum class NoteStatus(val label: String) {
+    A_TRIER("À trier"),
+    PLUS_TARD("Un jour peut-être"),
+    TRANSFORMEE("Transformée en tâche"),
+    REGLEE("Réglée"),
+    ARCHIVEE("Archivée"),
+}

@@ -1,7 +1,13 @@
 package com.neurocompass.app.data
 
 import com.neurocompass.app.BuildConfig
+import androidx.room.withTransaction
 import com.neurocompass.app.core.ActivityCategory
+import com.neurocompass.app.core.BackupCrypto
+import com.neurocompass.app.core.BrainDump
+import com.neurocompass.app.core.NoteStatus
+import com.neurocompass.app.core.SafetyDetector
+import com.neurocompass.app.core.Sphere
 import com.neurocompass.app.core.AdaptiveEngine
 import com.neurocompass.app.core.Cadence
 import com.neurocompass.app.core.ConsentType
@@ -22,6 +28,7 @@ import com.neurocompass.app.core.BlockKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -88,7 +95,11 @@ class Repository(
      * (uniquement pour proposer d'alléger, RA-04), purge de la traçabilité selon la rétention,
      * fin des sessions de concentration expirées. Une journée sans saisie n'est jamais une rechute.
      */
-    suspend fun dailyRollover() {
+    private val rolloverMutex = Mutex()
+
+    suspend fun dailyRollover() = rolloverMutex.withLock { rolloverLocked() }
+
+    private suspend fun rolloverLocked() {
         val p = dao.getProfile() ?: return
         val today = today()
         val last = p.lastRolloverDay
@@ -108,6 +119,8 @@ class Repository(
         }
         val retentionLimit = clock.nowMillis() - p.auditRetentionDays * 86_400_000L
         dao.purgeAuditsBefore(retentionLimit)
+        // Vide-tête : les pensées non triées depuis 30 jours passent en archives, sans être supprimées.
+        dao.archiveNotesBefore(clock.nowMillis() - BrainDump.ARCHIVE_AFTER_DAYS * 86_400_000L, clock.nowMillis())
         val focus = p.focusUntil?.takeIf { it > clock.nowMillis() }
         if (last != today || focus != p.focusUntil) {
             dao.upsertProfile(p.copy(lastRolloverDay = today, focusUntil = focus))
@@ -209,6 +222,11 @@ class Repository(
         dao.upsertPlanDay(pd.copy(lastSuggestedMode = decision.suggestedMode, engineVersion = decision.engineVersion))
         audit(day, decision, null, null)
         if (pd.blocksGenerated && pd.manualMode == null && pd.lastSuggestedMode != decision.suggestedMode) regenerateBlocks(day)
+    }
+
+    suspend fun markRitualDone(day: Long, morning: Boolean) {
+        val pd = ensurePlanDay(day)
+        dao.upsertPlanDay(if (morning) pd.copy(morningRitualDone = true) else pd.copy(eveningRitualDone = true))
     }
 
     fun checkIn(day: Long): Flow<DailyCheckIn?> = dao.observeCheckIn(day)
@@ -344,6 +362,68 @@ class Repository(
                 ),
             )
         }
+    }
+
+    /** Décision du moteur pour l'instant présent (utilisée par les rituels et le coach). */
+    suspend fun currentDecision(): AdaptiveEngine.Decision {
+        val day = today()
+        val profile = profileNow()
+        val planDay = ensurePlanDay(day)
+        return AdaptiveEngine.decide(
+            AdaptiveEngine.Input(
+                today = day,
+                nowMinutes = clock.nowMinutes(),
+                dayType = planDay.dayType,
+                checkIn = if (profile.wellbeingConsent) dao.getCheckIn(day) else null,
+                manualMode = planDay.manualMode,
+                pauseActive = profile.pauseActive,
+                distressActive = profile.distressActive,
+                bedtimeMinutes = profile.bedtimeMinutes,
+                tasks = dao.allTasks(),
+                habits = habitCandidates(day).first(),
+                dismissedKeys = dismissedKeys(day).first(),
+            ),
+        )
+    }
+
+    // --- Vide-tête -------------------------------------------------------------------------------
+
+    fun notes(): Flow<List<BrainNote>> = dao.observeNotes()
+
+    data class CaptureResult(val count: Int, val mayIndicateDistress: Boolean)
+
+    /** Dépose une ou plusieurs pensées (une par ligne). */
+    suspend fun captureNotes(text: String, sphere: Sphere?): CaptureResult {
+        val lines = BrainDump.splitLines(text)
+        if (lines.isEmpty()) return CaptureResult(0, false)
+        val now = clock.nowMillis()
+        dao.insertNotes(lines.mapIndexed { i, l -> BrainNote(text = l, sphere = sphere, createdAt = now + i) })
+        return CaptureResult(lines.size, SafetyDetector.isDistress(text))
+    }
+
+    suspend fun setNoteStatus(id: Long, status: NoteStatus) {
+        val n = dao.getNote(id) ?: return
+        dao.updateNote(n.copy(status = status, processedAt = if (status == NoteStatus.A_TRIER) null else clock.nowMillis()))
+    }
+
+    suspend fun editNote(id: Long, text: String, sphere: Sphere?) {
+        val n = dao.getNote(id) ?: return
+        dao.updateNote(n.copy(text = text.trim().take(500), sphere = sphere))
+    }
+
+    suspend fun deleteNote(id: Long) = dao.deleteNote(id)
+
+    /** Transforme une pensée en une ou plusieurs tâches ; la pensée est conservée comme « transformée ». */
+    suspend fun noteToTasks(noteId: Long, tasks: List<Task>): List<Long> {
+        val note = dao.getNote(noteId) ?: return emptyList()
+        val now = clock.nowMillis()
+        val ids = tasks.filter { it.title.isNotBlank() }.mapIndexed { i, t ->
+            dao.insertTask(t.copy(id = 0, title = t.title.trim().take(120), createdAt = now + i))
+        }
+        if (ids.isNotEmpty()) {
+            dao.updateNote(note.copy(status = NoteStatus.TRANSFORMEE, processedAt = now, taskIds = ids.joinToString(",")))
+        }
+        return ids
     }
 
     // --- Projets -----------------------------------------------------------------------------
@@ -710,6 +790,8 @@ class Repository(
             reflections = dao.allReflections(),
             pomodoro = dao.getPomodoro(),
             focusSessions = dao.allFocusSessions(),
+            allHabits = dao.allHabitDefinitions(),
+            brainNotes = dao.allNotes(),
         )
         return if (includeHealth) s else Exporter.withoutHealthData(s)
     }
@@ -718,6 +800,62 @@ class Repository(
         Exporter.professionalCsv(dao.allProjects(), dao.allTasks(), focusStats = dao.taskFocusStats().associateBy { it.taskId })
     suspend fun checkInsCsv(): String = Exporter.checkInsCsv(dao.allCheckIns())
     suspend fun experiencesCsv(): String = Exporter.experiencesCsv(dao.allExperiences())
+
+    /** Crée le contenu d'une sauvegarde chiffrée (calcul coûteux : hors du thread principal). */
+    suspend fun createBackup(password: CharArray): ByteArray {
+        val snapshot = snapshot(includeHealth = true)
+        return withContext(Dispatchers.Default) { BackupCrypto.seal(snapshot, password) }
+    }
+
+    suspend fun markBackupDone() = updateProfile { it.copy(lastBackupAt = clock.nowMillis()) }
+
+    /** Restaure une sauvegarde : remplace toutes les données actuelles. */
+    suspend fun restoreBackup(data: ByteArray, password: CharArray) {
+        val snapshot = withContext(Dispatchers.Default) { BackupCrypto.open(data, password) }
+        restoreSnapshot(snapshot)
+    }
+
+    suspend fun restoreSnapshot(s: DataSnapshot) {
+        reminders.cancelAll()
+        pomodoro.cancelSystemAlarms()
+        val today = today()
+        db.withTransaction {
+            dao.clearProfile(); dao.clearCheckIns(); dao.clearPlanDays(); dao.clearProjects(); dao.clearTasks()
+            dao.clearHabitPlans(); dao.clearHabitLogs(); dao.clearExperiences(); dao.clearBlocks(); dao.clearAudits()
+            dao.clearConsents(); dao.clearCards(); dao.clearReflections(); dao.clearPomodoro(); dao.clearFocusSessions()
+            dao.clearNotes()
+            if (s.allHabits.isNotEmpty()) {
+                dao.clearHabitDefinitions()
+                dao.restoreHabitDefinitions(s.allHabits)
+            } else if (s.customHabits.isNotEmpty()) {
+                dao.restoreHabitDefinitions(s.customHabits)
+            }
+            s.profile?.let {
+                dao.upsertProfile(it.copy(onboardingDone = true, focusUntil = null, lastRolloverDay = today))
+            }
+            dao.restoreCheckIns(s.checkIns)
+            dao.restorePlanDays(s.planDays)
+            dao.restoreProjects(s.projects)
+            dao.restoreTasks(s.tasks)
+            dao.restoreHabitPlans(s.habitPlans)
+            dao.restoreHabitLogs(s.habitLogs)
+            dao.restoreExperiences(s.experiences)
+            dao.restoreBlocks(s.blocks)
+            dao.restoreAudits(s.audits)
+            dao.restoreConsents(s.consents)
+            dao.restoreCards(s.cards)
+            dao.restoreReflections(s.reflections)
+            dao.restoreFocusSessions(s.focusSessions)
+            dao.restoreNotes(s.brainNotes)
+            s.pomodoro?.let {
+                dao.upsertPomodoro(it.copy(running = false, endsAt = null, pausedRemainingMs = null, currentSessionId = null))
+            }
+        }
+        ensureSeeded()
+        val profile = profileNow()
+        reminders.rescheduleDaily(profile)
+        dao.allBlocks().filter { it.isEssential && it.epochDay >= today && !it.done }.forEach { reminders.scheduleEssential(it) }
+    }
 
     /** US-07 : suppression de toutes les données personnelles. */
     suspend fun wipeAll() {

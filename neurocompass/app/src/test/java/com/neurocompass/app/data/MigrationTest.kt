@@ -48,4 +48,32 @@ class MigrationTest {
         }
         db.close()
     }
+
+    @Test
+    fun migration2vers3EtChaineDepuis1() {
+        helper.createDatabase("migration-v2", 2).apply {
+            execSQL("INSERT INTO plan_day (epochDay, dayType, checkInSkipped, blocksGenerated, engineVersion) VALUES (20000, 'BUREAU', 0, 1, '1.0.0')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-v2", 3, true)
+        db.query("SELECT dayType, morningRitualDone, eveningRitualDone FROM plan_day WHERE epochDay = 20000").use { c ->
+            c.moveToFirst()
+            assertEquals("BUREAU", c.getString(0))
+            assertEquals(0, c.getInt(1))
+            assertEquals(0, c.getInt(2))
+        }
+        db.close()
+
+        helper.createDatabase("migration-v1-v3", 1).apply {
+            execSQL("INSERT INTO user_profile (id, displayName, wakeMinutes, bedtimeMinutes, bedtimeLatestMinutes, quietStartMinutes, quietEndMinutes, teleworkDays, officeDays, commuteMinutes, notificationsEnabled, checkInReminderMinutes, wellbeingConsent, detailedAuditConsent, aiEnabled, auditRetentionDays, constraintAnhedonia, constraintAdhd, constraintSleep, constraintsVisible, profileNote, emergencyContactName, emergencyContactPhone, onboardingDone, pauseActive, distressActive) VALUES (1, 'Moi', 360, 1320, 1350, 1290, 420, 'MONDAY', 'TUESDAY', 20, 0, 435, 1, 0, 0, 90, 1, 1, 1, 1, '', '', '', 1, 0, 0)")
+            close()
+        }
+        val chained = helper.runMigrationsAndValidate("migration-v1-v3", 3, true)
+        chained.query("SELECT displayName, lastBackupAt FROM user_profile WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("Moi", c.getString(0))
+            assertEquals(true, c.isNull(1))
+        }
+        chained.close()
+    }
 }

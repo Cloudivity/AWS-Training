@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,12 +55,26 @@ import java.time.LocalDate
 
 @Composable
 fun MoreScreen(nav: NavController) {
+    val repo = LocalAppContainer.current.repository
+    val profile by repo.profile.collectAsStateWithLifecycle(initialValue = null)
     ScreenScaffold(title = "Plus") { padding ->
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val last = profile?.lastBackupAt
+            if (profile != null && (last == null || System.currentTimeMillis() - last > 14L * 86_400_000L)) {
+                item {
+                    AppCard(container = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.clickable { nav.navigate(Routes.BACKUP) }) {
+                        Text(if (last == null) "Aucune sauvegarde pour l'instant" else "Dernière sauvegarde il y a plus de 2 semaines", style = MaterialTheme.typography.titleSmall)
+                        Text("Tes données ne sont que sur ce téléphone. Une sauvegarde chiffrée prend une minute.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             val entries = listOf(
+                Triple("Vider ma tête", "Déposer ce qui occupe l'esprit, trier plus tard", Routes.CAPTURE),
+                Triple("Démarrer ma journée", "Rituel du matin en 2 minutes", Routes.ritual(true)),
+                Triple("Clôturer ma journée", "Rituel du soir en 2 minutes", Routes.ritual(false)),
                 Triple("Habitudes", "Catalogue par niveau de preuve, essais en version minimale", Routes.HABITS),
                 Triple("Check-in", "Envie, plaisir, fatigue, concentration — facultatif", Routes.CHECKIN),
                 Triple("Aide-moi à commencer", "2 minutes, 30 secondes ou une simple préparation", Routes.start()),
@@ -69,6 +84,8 @@ fun MoreScreen(nav: NavController) {
                 Triple("Pause et aide", "Mode pause sans justification, aide humaine", Routes.PAUSE),
                 Triple("Confidentialité", "Autorisations, export, suppression, traçabilité", Routes.PRIVACY),
                 Triple("Réglages", "Horaires, semaine, rappels, contact de confiance", Routes.SETTINGS),
+                Triple("Sauvegarde et restauration", "Fichier chiffré par mot de passe", Routes.BACKUP),
+                Triple("Journal des erreurs", "Informations techniques, pour signaler un problème", Routes.ERRORS),
             )
             items(entries) { (title, subtitle, route) ->
                 AppCard(modifier = Modifier.clickable { nav.navigate(route) }) {
@@ -168,8 +185,15 @@ fun OnboardingScreen() {
     if (draft == null && profile != null) draft = profile
     val d = draft ?: return
 
+    var restoreMode by remember { mutableStateOf(false) }
     ScreenScaffold(title = "Bienvenue") { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (restoreMode) {
+                Text("Restaurer une sauvegarde", style = MaterialTheme.typography.headlineSmall)
+                RestoreSection(onRestored = {})
+                TextButton(onClick = { restoreMode = false }) { Text("Revenir à la configuration") }
+                return@Column
+            }
             Text("NeuroCompass", style = MaterialTheme.typography.headlineSmall)
             Text(
                 "Un assistant pour agir même quand la motivation ne vient pas, sans transformer le quotidien en course à la performance.",
@@ -198,6 +222,7 @@ fun OnboardingScreen() {
                 )
             }
             BigButton("Commencer", onClick = { scope.launch { repo.completeOnboarding(d) } })
+            TextButton(onClick = { restoreMode = true }) { Text("J'ai une sauvegarde : la restaurer") }
         }
     }
 }

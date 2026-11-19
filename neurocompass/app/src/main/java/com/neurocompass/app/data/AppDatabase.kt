@@ -25,12 +25,15 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         WeeklyReflection::class,
         PomodoroState::class,
         FocusSession::class,
+        BrainNote::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // v2 : Pomodoro (2 nouvelles tables) et tâches enrichies (notes, importance, échéance, récurrence).
         AutoMigration(from = 1, to = 2),
+        // v3 : vide-tête, date de dernière sauvegarde, rituels du matin et du soir.
+        AutoMigration(from = 2, to = 3),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

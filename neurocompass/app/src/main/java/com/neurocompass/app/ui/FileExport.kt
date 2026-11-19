@@ -17,6 +17,29 @@ object FileExport {
         }.getOrDefault(false)
     }
 
+    suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } != null
+        }.onFailure { com.neurocompass.app.data.ErrorLog.record(context, "ÉCRITURE DE FICHIER", it) }.getOrDefault(false)
+    }
+
+    /** Lecture d'un fichier choisi par l'utilisateur (taille limitée). */
+    suspend fun readBytes(context: Context, uri: Uri, maxBytes: Int = 64 * 1024 * 1024): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    require(out.size() <= maxBytes) { "Fichier trop volumineux" }
+                }
+                out.toByteArray()
+            }
+        }.onFailure { com.neurocompass.app.data.ErrorLog.record(context, "LECTURE DE FICHIER", it) }.getOrNull()
+    }
+
     suspend fun writePdf(context: Context, uri: Uri, lines: List<String>): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             context.contentResolver.openOutputStream(uri, "wt")?.use { writePdf(it, lines) } != null

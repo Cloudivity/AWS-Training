@@ -14,11 +14,13 @@ import com.neurocompass.app.core.Energy
 import com.neurocompass.app.core.EvidenceLevel
 import com.neurocompass.app.core.HabitOutcome
 import com.neurocompass.app.core.HabitPlanStatus
+import com.neurocompass.app.core.NoteStatus
 import com.neurocompass.app.core.PomodoroPhase
 import com.neurocompass.app.core.ProjectDomain
 import com.neurocompass.app.core.ProjectStatus
 import com.neurocompass.app.core.RecResponse
 import com.neurocompass.app.core.Recurrence
+import com.neurocompass.app.core.Sphere
 import com.neurocompass.app.core.TaskContext
 import com.neurocompass.app.core.TaskStatus
 import kotlinx.serialization.Serializable
@@ -61,6 +63,8 @@ data class UserProfile(
     val distressActive: Boolean = false,
     val focusUntil: Long? = null,
     val lastRolloverDay: Long? = null,
+    // --- Version 3 ---
+    val lastBackupAt: Long? = null,
 )
 
 /** Check-in quotidien (§08) : toutes les mesures sont facultatives. */
@@ -94,6 +98,11 @@ data class PlanDay(
     val checkInSkipped: Boolean = false,
     val blocksGenerated: Boolean = false,
     val engineVersion: String = "",
+    // --- Version 3 : rituels guidés ---
+    @ColumnInfo(defaultValue = "0")
+    val morningRitualDone: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val eveningRitualDone: Boolean = false,
 )
 
 @Serializable
@@ -335,3 +344,17 @@ data class FocusSession(
 
 /** Statistique agrégée des sessions de concentration terminées pour une tâche. */
 data class TaskFocusStat(val taskId: Long, val sessions: Int, val seconds: Long)
+
+/** Pensée déposée dans le vide-tête (§03 : externalisation des fonctions exécutives). */
+@Serializable
+@Entity(tableName = "brain_note", indices = [Index("status")])
+data class BrainNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val sphere: Sphere? = null,
+    val status: NoteStatus = NoteStatus.A_TRIER,
+    val createdAt: Long,
+    val processedAt: Long? = null,
+    /** Identifiants des tâches créées à partir de cette pensée, séparés par des virgules. */
+    val taskIds: String = "",
+)

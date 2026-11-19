@@ -126,6 +126,10 @@ fun PrivacyScreen(nav: NavController) {
                 }
                 LightButton("Journal des recommandations", onClick = { nav.navigate(Routes.AUDIT) }, modifier = Modifier.fillMaxWidth())
             }
+            item { SectionTitle("Sauvegarde") }
+            item {
+                SoftButton("Sauvegarde chiffrée et restauration", onClick = { nav.navigate(Routes.BACKUP) }, modifier = Modifier.fillMaxWidth())
+            }
             item { SectionTitle("Exporter mes données") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

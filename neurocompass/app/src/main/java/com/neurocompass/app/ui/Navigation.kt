@@ -40,7 +40,24 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.neurocompass.app.ui.screens.AgendaScreen
+import com.neurocompass.app.data.Repository
 import com.neurocompass.app.ui.screens.AuditScreen
+import com.neurocompass.app.ui.screens.BackupScreen
+import com.neurocompass.app.ui.screens.BrainDumpScreen
+import com.neurocompass.app.ui.screens.ErrorLogScreen
+import com.neurocompass.app.ui.screens.RitualScreen
+import com.neurocompass.app.ui.screens.TriageScreen
+import androidx.compose.runtime.key
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import com.neurocompass.app.ui.screens.CheckInScreen
 import com.neurocompass.app.ui.screens.CoachScreen
 import com.neurocompass.app.ui.screens.HabitDetailScreen
@@ -82,6 +99,14 @@ object Routes {
     const val PAUSE = "pause"
     const val LIFE = "life"
     const val AUDIT = "audit"
+    const val CAPTURE = "capture"
+    const val TRIAGE = "tri"
+    const val RITUAL = "rituel"
+    const val BACKUP = "backup"
+    const val ERRORS = "erreurs"
+
+    fun ritual(morning: Boolean) = "$RITUAL/${if (morning) "matin" else "soir"}"
+    fun triage(noteId: Long? = null) = "$TRIAGE?noteId=${noteId ?: -1}"
 
     /** Aide-moi à commencer, éventuellement pour une tâche ou un texte libre. */
     fun start(taskId: Long? = null, text: String? = null): String {
@@ -106,9 +131,24 @@ private val tabs = listOf(
     Tab(Routes.MORE, "Plus", Icons.Filled.Menu),
 )
 
+/** Suit le changement de jour quand l'application reste ouverte (minuit). */
+class RootViewModel(private val repo: Repository) : ViewModel() {
+    val day: StateFlow<Long> = flow {
+        while (true) {
+            emit(repo.today())
+            delay(30_000)
+        }
+    }
+        .distinctUntilChanged()
+        .onEach { repo.dailyRollover() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, repo.today())
+}
+
 @Composable
-fun NeuroCompassRoot() {
+fun NeuroCompassRoot(pendingRoute: String? = null, onRouteConsumed: () -> Unit = {}) {
     val repo = LocalAppContainer.current.repository
+    val rootVm: RootViewModel = viewModel { RootViewModel(repo) }
+    val day by rootVm.day.collectAsStateWithLifecycle()
     var ready by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
@@ -128,13 +168,20 @@ fun NeuroCompassRoot() {
     when {
         !ready || p == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         !p.onboardingDone -> OnboardingScreen()
-        else -> MainNavigation()
+        // Au changement de jour, la navigation est recréée : chaque écran repart sur la bonne date.
+        else -> key(day) { MainNavigation(pendingRoute, onRouteConsumed) }
     }
 }
 
+/**
+ * Navigation vers un onglet. Depuis la racine d'un onglet, son état est conservé (défilement…).
+ * Depuis un écran de parcours (tri, aide au démarrage…), le parcours est terminé : l'onglet quitté
+ * rouvrira sur sa racine plutôt que sur l'écran de fin du parcours.
+ */
 fun NavController.navigateTab(route: String) {
+    val atTabRoot = tabs.any { it.route == currentDestination?.route }
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(graph.findStartDestination().id) { saveState = atTabRoot }
         launchSingleTop = true
         restoreState = true
     }
@@ -142,10 +189,16 @@ fun NavController.navigateTab(route: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MainNavigation() {
+private fun MainNavigation(pendingRoute: String?, onRouteConsumed: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
+    LaunchedEffect(pendingRoute) {
+        if (pendingRoute != null) {
+            if (tabs.any { it.route == pendingRoute }) nav.navigateTab(pendingRoute) else nav.navigate(pendingRoute)
+            onRouteConsumed()
+        }
+    }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -213,6 +266,17 @@ private fun MainNavigation() {
             composable(Routes.PAUSE) { PauseScreen(nav) }
             composable(Routes.LIFE) { LifeScreen(nav) }
             composable(Routes.AUDIT) { AuditScreen(nav) }
+            composable(Routes.CAPTURE) { BrainDumpScreen(nav) }
+            composable(
+                "${Routes.TRIAGE}?noteId={noteId}",
+                arguments = listOf(navArgument("noteId") { type = NavType.LongType; defaultValue = -1L }),
+            ) { e -> TriageScreen(nav, e.arguments?.getLong("noteId")?.takeIf { it > 0 }) }
+            composable(Routes.BACKUP) { BackupScreen(nav) }
+            composable(Routes.ERRORS) { ErrorLogScreen(nav) }
+            composable(
+                "${Routes.RITUAL}/{kind}",
+                arguments = listOf(navArgument("kind") { type = NavType.StringType }),
+            ) { e -> RitualScreen(nav, morning = e.arguments?.getString("kind") != "soir") }
         }
     }
 }

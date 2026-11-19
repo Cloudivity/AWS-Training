@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.neurocompass.app.core.CoachService
 import com.neurocompass.app.data.AppDatabase
+import com.neurocompass.app.data.ErrorLog
 import com.neurocompass.app.data.PomodoroAlarmGateway
 import com.neurocompass.app.data.ReminderGateway
 import com.neurocompass.app.data.Repository
@@ -31,6 +32,7 @@ open class NeuroCompassApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ErrorLog.install(this)
         container = createContainer()
         Notifier.createChannels(this)
         AndroidPomodoroAlarms.createChannels(this)

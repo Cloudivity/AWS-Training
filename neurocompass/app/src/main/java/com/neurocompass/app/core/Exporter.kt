@@ -1,6 +1,7 @@
 package com.neurocompass.app.core
 
 import com.neurocompass.app.data.ActivityExperience
+import com.neurocompass.app.data.BrainNote
 import com.neurocompass.app.data.ConsentRecord
 import com.neurocompass.app.data.DailyCheckIn
 import com.neurocompass.app.data.FocusSession
@@ -45,6 +46,9 @@ data class DataSnapshot(
     val reflections: List<WeeklyReflection> = emptyList(),
     val pomodoro: PomodoroState? = null,
     val focusSessions: List<FocusSession> = emptyList(),
+    /** Toutes les fiches d'habitudes (sauvegarde complète). */
+    val allHabits: List<HabitDefinition> = emptyList(),
+    val brainNotes: List<BrainNote> = emptyList(),
 )
 
 /**
@@ -133,6 +137,8 @@ object Exporter {
         habitLogs = emptyList(),
         tasks = s.tasks.map { it.copy(difficulty = null) },
         audits = s.audits.map { it.copy(inputSummary = "") },
+        // Les pensées du vide-tête peuvent contenir des éléments intimes ou de santé.
+        brainNotes = emptyList(),
     )
 
     fun weeklyReportText(r: WeeklyReport): List<String> = buildList {

@@ -203,6 +203,11 @@ fun FocusScreen(nav: NavController) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            QuickCaptureCard(
+                "Une pensée parasite ?",
+                "Dépose-la dans le vide-tête sans quitter la session. Tu la retrouveras plus tard.",
+            )
+
             AppCard(modifier = Modifier.clickable { pickTask = true }) {
                 Text("Tâche liée", style = MaterialTheme.typography.labelLarge)
                 Text(u.task?.title ?: "Aucune — session libre", style = MaterialTheme.typography.titleMedium)

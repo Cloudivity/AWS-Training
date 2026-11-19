@@ -231,6 +231,8 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
 
     fun ra04Keep(habitId: Long) = viewModelScope.launch { repo.keepHabit(habitId) }
 
+    fun nowMinutes(): Int = repo.clock.nowMinutes()
+
     fun openReview(onProject: (Long) -> Unit) = viewModelScope.launch { repo.projectWithMostDueCards()?.let(onProject) }
 }
 
@@ -291,6 +293,23 @@ fun TodayScreen(nav: NavController) {
 
             if (d.notes.isNotEmpty()) {
                 item { InfoCard("À noter", d.notes.joinToString("\n")) }
+            }
+
+            // Rituels guidés : proposés au bon moment, jamais imposés.
+            val nowMin = vm.nowMinutes()
+            val showMorning = st.planDay?.morningRitualDone != true && nowMin < 12 * 60 && d.mode != DayMode.PAUSE
+            val showEvening = st.planDay?.eveningRitualDone != true && nowMin >= 17 * 60 && nowMin < st.profile.bedtimeMinutes
+            if (showMorning || showEvening) {
+                item {
+                    AppCard(container = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.clickable { nav.navigate(Routes.ritual(showMorning)) }) {
+                        Text(if (showMorning) "Démarrer ma journée (2 min)" else "Clôturer ma journée (2 min)", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (showMorning) "Check-in, une priorité, et la première action prête. Facultatif."
+                            else "Ce que tu as fait, où reprendre, par quoi commencer demain. Facultatif.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             }
 
             val pomo = st.pomodoro
@@ -421,6 +440,7 @@ fun TodayScreen(nav: NavController) {
                     SoftButton("Aide-moi à commencer", onClick = { nav.navigate(Routes.start()) })
                     SoftButton("Check-in", onClick = { nav.navigate(Routes.CHECKIN) })
                     SoftButton("Coach", onClick = { nav.navigate(Routes.COACH) })
+                    SoftButton("Vider ma tête", onClick = { nav.navigate(Routes.CAPTURE) })
                     SoftButton("Pomodoro", onClick = { nav.navigateTab(Routes.FOCUS) })
                     SoftButton("Habitudes", onClick = { nav.navigate(Routes.HABITS) })
                     if (st.dueCards > 0) SoftButton("Réviser (${st.dueCards})", onClick = { vm.openReview { nav.navigate(Routes.review(it)) } })
