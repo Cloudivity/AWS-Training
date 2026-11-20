@@ -79,6 +79,7 @@ fun MoreScreen(nav: NavController) {
                 Triple("Check-in", "Envie, plaisir, fatigue, concentration — facultatif", Routes.CHECKIN),
                 Triple("Aide-moi à commencer", "2 minutes, 30 secondes ou une simple préparation", Routes.start()),
                 Triple("Bilan", "Tendances, activités utiles, export PDF/CSV", Routes.REPORT),
+                Triple("Compléments", "Rappels aux heures choisies et confirmation de prise", Routes.SUPPLEMENTS),
                 Triple("Santé et vie personnelle", "Activité douce, récupération, moments choisis", Routes.LIFE),
                 Triple("Coach", "Démarrer, réorganiser, expliquer, faire le bilan", Routes.COACH),
                 Triple("Pause et aide", "Mode pause sans justification, aide humaine", Routes.PAUSE),
@@ -155,6 +156,7 @@ fun LifeScreen(nav: NavController) {
                     }
                 }
             }
+            SoftButton("Mes compléments et leurs rappels", onClick = { nav.navigate(Routes.SUPPLEMENTS) }, modifier = Modifier.fillMaxWidth())
             Text(
                 "Le sommeil se renseigne dans le check-in (options facultatives). Aucune donnée sur tes proches n'est enregistrée.",
                 style = MaterialTheme.typography.bodySmall,

@@ -39,11 +39,13 @@ class MainActivity : ComponentActivity() {
     private fun routeFor(intent: Intent?): String? = when (intent?.action) {
         ACTION_CAPTURE -> Routes.CAPTURE
         ACTION_FOCUS -> Routes.FOCUS
+        ACTION_SUPPLEMENTS -> Routes.SUPPLEMENTS
         else -> null
     }
 
     companion object {
         const val ACTION_CAPTURE = "com.neurocompass.app.action.CAPTURE"
         const val ACTION_FOCUS = "com.neurocompass.app.action.FOCUS"
+        const val ACTION_SUPPLEMENTS = "com.neurocompass.app.action.SUPPLEMENTS"
     }
 }

@@ -78,6 +78,21 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
   par-dessus la précédente sans perte de données.
 - Mise à jour sans perte depuis la 1.0 et la 1.1 (migrations Room 1 → 2 → 3 testées).
 
+### Ajouts de la version 1.3
+- **Compléments alimentaires** (Plus › Compléments, et sur l'accueil) : nom, dose libre, note, une ou plusieurs heures
+  de prise, jours choisis ; rappel à l'heure exacte avec, dans la notification, « Pris », « Pas aujourd'hui » ou
+  « Dans 15 min » ; confirmation aussi depuis l'accueil ; repère descriptif sur 7 jours, sans série ni objectif.
+  Strictement un aide-mémoire : aucun conseil de dose, d'effet ou d'arrêt (§09). Rappels silencieux pendant les
+  heures de repos, reprogrammés après redémarrage ou changement d'heure. Données de santé : consentement requis,
+  exclues des exports « sans santé » et professionnel.
+- **Vide-tête → tâches** : l'application propose de transformer les pensées en tâches juste après un dépôt, et une
+  fois par jour sur l'accueil (« Pas aujourd'hui » possible ; jamais en mode Pause ou Préservation).
+- **Matrice d'Eisenhower** : deux questions facultatives lors du tri (important ? urgent ?) qui orientent l'action
+  (faire aujourd'hui, planifier, alléger ou déléguer, laisser de côté) ; onglet « Matrice » dans Tâches avec
+  suggestions de classement ; quadrant modifiable dans la fiche de chaque tâche et pris en compte par le moteur
+  pour choisir la prochaine action.
+- Mise à jour sans perte depuis toutes les versions précédentes (migrations Room 1 → 2 → 3 → 4 testées).
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -112,6 +127,8 @@ app/src/main/java/com/neurocompass/app/
 │   ├── TaskQueries.kt       vues, tri, recherche et récurrence des tâches
 │   ├── BrainDump.kt         vide-tête : découpage et suggestion de tâches
 │   ├── Backup.kt            sauvegarde chiffrée (AES-GCM + PBKDF2)
+│   ├── Eisenhower.kt        matrice d'Eisenhower (classement, suggestions)
+│   ├── Supplements.kt       prises de compléments : planning, prochain rappel
 │   └── SpacedRepetition.kt  révisions espacées
 ├── data/            Room + SQLCipher, entités du §10, dépôt, Pomodoro, gestion de clé Keystore, données initiales
 ├── notifications/   WorkManager (check-in, rendez-vous essentiels) et alarmes du Pomodoro
@@ -144,7 +161,9 @@ Pour une version release signée, configurer une clé de signature (`signingConf
   santé dans l'export professionnel ; rien après l'heure du coucher ; fonctionnement sans IA ; pause sans justification).
 - `EngineTest` : moteur, réduction de tâches, agenda, notifications, coach, révisions, bilan.
 - `TasksAndPomodoroTest`, `PomodoroControllerTest` : règles et machine à états du minuteur, vues et récurrence des tâches.
-- `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 sans perte de données.
+- `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 → 1.3 sans perte de données.
+- `EisenhowerAndSupplementsTest`, `SupplementControllerTest` : matrice, planning des prises, rappels, report de
+  15 minutes, silence la nuit, confirmations.
 - `BrainDumpAndBackupTest`, `BackupRestoreTest` : vide-tête, chiffrement, sauvegarde puis restauration complète,
   mauvais mot de passe sans modification des données, archivage à 30 jours.
 - `AppSmokeTest` (Robolectric) : parcours complet de l'interface, de l'accueil initial jusqu'au mode pause,

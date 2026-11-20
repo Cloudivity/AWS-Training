@@ -76,4 +76,26 @@ class MigrationTest {
         }
         chained.close()
     }
+
+    @Test
+    fun migration3vers4() {
+        helper.createDatabase("migration-v3", 3).apply {
+            execSQL(
+                "INSERT INTO task (id, title, durationMinutes, context, isEssential, isProfessional, status, postponeCount, " +
+                    "firstStep, resumeNote, createdAt, notes, importance, recurrence) VALUES (1, 'Rapport', 25, 'PARTOUT', 0, 1, 'A_FAIRE', 0, '', '', 1, '', 3, 'AUCUNE')",
+            )
+            execSQL("INSERT INTO brain_note (id, text, status, createdAt, taskIds) VALUES (1, 'Appeler le plombier', 'A_TRIER', 1, '')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-v3", 4, true)
+        db.query("SELECT title, importance, quadrant FROM task WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("Rapport", c.getString(0))
+            assertEquals(3, c.getInt(1))
+            assertEquals(true, c.isNull(2))
+        }
+        db.query("SELECT COUNT(*) FROM brain_note").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM supplement").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.close()
+    }
 }

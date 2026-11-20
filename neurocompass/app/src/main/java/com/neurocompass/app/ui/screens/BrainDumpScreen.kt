@@ -42,6 +42,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.neurocompass.app.core.BrainDump
+import com.neurocompass.app.core.Eisenhower
+import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.NoteStatus
 import com.neurocompass.app.core.Sphere
 import com.neurocompass.app.data.BrainNote
@@ -70,12 +72,14 @@ import java.util.Locale
 class CaptureViewModel(private val repo: Repository) : ViewModel() {
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     var showHelpOffer by mutableStateOf(false)
+    /** Après un dépôt : proposer de transformer les pensées en tâches (sans insister). */
+    var askToSort by mutableStateOf(false)
 
     fun capture(text: String, sphere: Sphere?, onDone: () -> Unit = {}) = viewModelScope.launch {
         val r = repo.captureNotes(text, sphere)
         if (r.count == 0) return@launch
         messages.emit(if (r.count == 1) "Pensée déposée. Tu peux la laisser là pour l'instant." else "${r.count} pensées déposées. Tu peux les laisser là pour l'instant.")
-        if (r.mayIndicateDistress) showHelpOffer = true
+        if (r.mayIndicateDistress) showHelpOffer = true else askToSort = true
         onDone()
     }
 }
@@ -137,6 +141,18 @@ fun BrainDumpScreen(nav: NavController) {
             }
             item {
                 BigButton("Déposer", enabled = text.isNotBlank(), onClick = { capture.capture(text, sphere) { text = "" } })
+            }
+            if (capture.askToSort && toSort > 0) {
+                item {
+                    AppCard(container = MaterialTheme.colorScheme.primaryContainer) {
+                        Text("Veux-tu transformer ces pensées en tâches maintenant ?", style = MaterialTheme.typography.titleSmall)
+                        Text("Avec la matrice d'Eisenhower si tu veux : important ? urgent ? Tu peux aussi le faire plus tard.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SoftButton("Oui, trier maintenant", onClick = { capture.askToSort = false; nav.navigate(Routes.triage()) })
+                            TextButton(onClick = { capture.askToSort = false }) { Text("Plus tard") }
+                        }
+                    }
+                }
             }
             if (capture.showHelpOffer) {
                 item {
@@ -218,6 +234,20 @@ class TriageViewModel(private val repo: Repository, noteId: Long?) : ViewModel()
     var projectId by mutableStateOf<Long?>(null)
     var professional by mutableStateOf(false)
     var lines by mutableStateOf("")
+    var important by mutableStateOf<Boolean?>(null)
+    var urgent by mutableStateOf<Boolean?>(null)
+    var quadrant by mutableStateOf<Quadrant?>(null)
+    var addToPriorities by mutableStateOf(false)
+    var delegateTo by mutableStateOf("")
+    var priorityLimitReached by mutableStateOf(false)
+        private set
+
+    /** Réponse à « important ? » / « urgent ? » : le quadrant en découle. */
+    fun answer(important: Boolean? = this.important, urgent: Boolean? = this.urgent) {
+        this.important = important
+        this.urgent = urgent
+        quadrant = if (important != null && urgent != null) Quadrant.of(urgent, important) else null
+    }
 
     init {
         viewModelScope.launch {
@@ -236,6 +266,8 @@ class TriageViewModel(private val repo: Repository, noteId: Long?) : ViewModel()
         firstStep = d.firstStep
         notes = d.notes
         professional = d.isProfessional
+        dayOffset = Eisenhower.suggestedDayOffset(quadrant)
+        addToPriorities = quadrant == Quadrant.FAIRE
         mode = Mode.UNE_TACHE
     }
 
@@ -243,6 +275,7 @@ class TriageViewModel(private val repo: Repository, noteId: Long?) : ViewModel()
         val n = current ?: return
         lines = BrainDump.suggestSplit(n.text).joinToString("\n")
         professional = n.sphere == Sphere.PRO
+        dayOffset = Eisenhower.suggestedDayOffset(quadrant)
         mode = Mode.PLUSIEURS
     }
 
@@ -251,21 +284,30 @@ class TriageViewModel(private val repo: Repository, noteId: Long?) : ViewModel()
         plannedDay = dayOffset?.let { today + it },
         projectId = projectId,
         isProfessional = professional,
+        quadrant = quadrant,
+        durationMinutes = if (quadrant == Quadrant.DELEGUER) 10 else 25,
+        importance = if (quadrant?.important == true) com.neurocompass.app.core.Importance.HAUTE else com.neurocompass.app.core.Importance.NORMALE,
     )
+
+    private suspend fun afterCreate(ids: List<Long>) {
+        created += ids.size
+        if (addToPriorities && dayOffset == 0) {
+            ids.forEach { if (!repo.togglePriority(it, today)) priorityLimitReached = true }
+        }
+        next()
+    }
 
     fun createOne() = viewModelScope.launch {
         val n = current ?: return@launch
         if (title.isBlank()) return@launch
-        val ids = repo.noteToTasks(n.id, listOf(base(title).copy(firstStep = firstStep.trim(), notes = notes.trim())))
-        created += ids.size
-        next()
+        val extra = delegateTo.trim().takeIf { it.isNotEmpty() && quadrant == Quadrant.DELEGUER }?.let { "À déléguer à : $it" }
+        val allNotes = listOfNotNull(notes.trim().takeIf { it.isNotEmpty() }, extra).joinToString("\n")
+        afterCreate(repo.noteToTasks(n.id, listOf(base(title).copy(firstStep = firstStep.trim(), notes = allNotes))))
     }
 
     fun createSeveral() = viewModelScope.launch {
         val n = current ?: return@launch
-        val ids = repo.noteToTasks(n.id, BrainDump.splitLines(lines).map { base(it) })
-        created += ids.size
-        next()
+        afterCreate(repo.noteToTasks(n.id, BrainDump.splitLines(lines).map { base(it) }))
     }
 
     fun later() = viewModelScope.launch { current?.let { repo.setNoteStatus(it.id, NoteStatus.PLUS_TARD) }; next() }
@@ -275,6 +317,7 @@ class TriageViewModel(private val repo: Repository, noteId: Long?) : ViewModel()
     private fun next() {
         mode = Mode.CHOIX
         title = ""; firstStep = ""; notes = ""; lines = ""; projectId = null; dayOffset = null
+        important = null; urgent = null; quadrant = null; addToPriorities = false; delegateTo = ""
         index++
     }
 }
@@ -297,6 +340,9 @@ fun TriageScreen(nav: NavController, noteId: Long? = null) {
                     if (vm.created > 0) "${vm.created} tâche(s) créée(s). Ce qui reste peut attendre." else "Ce qui reste peut attendre.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if (vm.priorityLimitReached) {
+                    Text("Tes 3 priorités du jour étaient déjà choisies : les nouvelles tâches sont prévues aujourd'hui, sans être prioritaires.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (vm.created > 0) BigButton("Voir mes tâches", onClick = { nav.navigateTab(Routes.TASKS) })
                 SoftButton("Retour", onClick = { nav.popBackStack() }, modifier = Modifier.fillMaxWidth())
                 return@Column
@@ -308,7 +354,26 @@ fun TriageScreen(nav: NavController, noteId: Long? = null) {
             }
             when (vm.mode) {
                 TriageViewModel.Mode.CHOIX -> {
-                    BigButton("En faire une tâche", onClick = vm::oneTask)
+                    EisenhowerQuestions(vm)
+                    val q = vm.quadrant
+                    if (q != null) {
+                        AppCard(container = quadrantColor(q)) {
+                            Text(q.label, style = MaterialTheme.typography.labelLarge)
+                            Text(q.action, style = MaterialTheme.typography.titleLarge)
+                            Text(q.hint, style = MaterialTheme.typography.bodyMedium)
+                            when (q) {
+                                Quadrant.FAIRE -> BigButton("En faire une tâche pour aujourd'hui", onClick = vm::oneTask)
+                                Quadrant.PLANIFIER -> BigButton("La planifier", onClick = vm::oneTask)
+                                Quadrant.DELEGUER -> BigButton("Une tâche courte, ou à déléguer", onClick = vm::oneTask)
+                                Quadrant.ABANDONNER -> {
+                                    BigButton("Un jour peut-être", onClick = { vm.later() })
+                                    TextButton(onClick = vm::oneTask) { Text("En faire quand même une tâche") }
+                                }
+                            }
+                        }
+                    } else {
+                        BigButton("En faire une tâche", onClick = vm::oneTask)
+                    }
                     SoftButton("En faire plusieurs tâches", onClick = vm::severalTasks, modifier = Modifier.fillMaxWidth())
                     SoftButton("Un jour peut-être", onClick = { vm.later() }, modifier = Modifier.fillMaxWidth())
                     SoftButton("C'est réglé (la noter suffisait)", onClick = { vm.settled() }, modifier = Modifier.fillMaxWidth())
@@ -333,10 +398,24 @@ fun TriageScreen(nav: NavController, noteId: Long? = null) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    Text("Matrice d'Eisenhower", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = vm.quadrant == null, onClick = { vm.quadrant = null }, label = { Text("Non classée") })
+                        Quadrant.entries.forEach { q -> FilterChip(selected = vm.quadrant == q, onClick = { vm.quadrant = q }, label = { Text(q.action) }) }
+                    }
+                    if (vm.quadrant == Quadrant.DELEGUER && vm.mode == TriageViewModel.Mode.UNE_TACHE) {
+                        OutlinedTextField(value = vm.delegateTo, onValueChange = { vm.delegateTo = it.take(60) }, label = { Text("À déléguer à (facultatif)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
                     Text("Quand ?", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf<Pair<String, Int?>>("Sans date" to null, "Aujourd'hui" to 0, "Demain" to 1, "Dans une semaine" to 7).forEach { (label, d) ->
+                        listOf<Pair<String, Int?>>("Sans date" to null, "Aujourd'hui" to 0, "Demain" to 1, "Dans 3 jours" to 3, "Dans une semaine" to 7).forEach { (label, d) ->
                             FilterChip(selected = vm.dayOffset == d, onClick = { vm.dayOffset = d }, label = { Text(label) })
+                        }
+                    }
+                    if (vm.dayOffset == 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Ajouter à mes priorités du jour (3 maximum)", modifier = Modifier.weight(1f))
+                            Switch(checked = vm.addToPriorities, onCheckedChange = { vm.addToPriorities = it })
                         }
                     }
                     Box {
@@ -385,4 +464,30 @@ fun QuickCaptureCard(title: String, hint: String) {
         }
         confirmation?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
     }
+}
+
+@Composable
+private fun EisenhowerQuestions(vm: TriageViewModel) {
+    AppCard {
+        Text("Matrice d'Eisenhower (facultatif)", style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Important pour toi ?", modifier = Modifier.weight(1f))
+            FilterChip(selected = vm.important == true, onClick = { vm.answer(important = true) }, label = { Text("Oui") })
+            FilterChip(selected = vm.important == false, onClick = { vm.answer(important = false) }, label = { Text("Non") }, modifier = Modifier.padding(start = 6.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Urgent ?", modifier = Modifier.weight(1f))
+            FilterChip(selected = vm.urgent == true, onClick = { vm.answer(urgent = true) }, label = { Text("Oui") })
+            FilterChip(selected = vm.urgent == false, onClick = { vm.answer(urgent = false) }, label = { Text("Non") }, modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+/** Couleur douce par quadrant (aucune n'est alarmante). */
+@Composable
+fun quadrantColor(q: Quadrant) = when (q) {
+    Quadrant.FAIRE -> MaterialTheme.colorScheme.primaryContainer
+    Quadrant.PLANIFIER -> MaterialTheme.colorScheme.secondaryContainer
+    Quadrant.DELEGUER -> MaterialTheme.colorScheme.tertiaryContainer
+    Quadrant.ABANDONNER -> MaterialTheme.colorScheme.surfaceVariant
 }

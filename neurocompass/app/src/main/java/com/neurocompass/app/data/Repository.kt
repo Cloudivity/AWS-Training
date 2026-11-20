@@ -63,12 +63,16 @@ class Repository(
     private val db: AppDatabase,
     private val reminders: ReminderGateway,
     pomodoroAlarms: PomodoroAlarmGateway,
+    supplementAlarms: SupplementAlarmGateway,
     val clock: AppClock = AppClock(),
 ) {
     private val dao = db.dao()
 
     /** Minuteur Pomodoro (durées réglables, état persistant). */
     val pomodoro = PomodoroController(dao, clock, pomodoroAlarms)
+
+    /** Compléments alimentaires : rappels et confirmations de prise (aucun conseil). */
+    val supplements = SupplementController(dao, clock, supplementAlarms)
 
     /** Sérialise la génération des blocs d'agenda (évite les doublons). */
     private val blocksMutex = Mutex()
@@ -222,6 +226,11 @@ class Repository(
         dao.upsertPlanDay(pd.copy(lastSuggestedMode = decision.suggestedMode, engineVersion = decision.engineVersion))
         audit(day, decision, null, null)
         if (pd.blocksGenerated && pd.manualMode == null && pd.lastSuggestedMode != decision.suggestedMode) regenerateBlocks(day)
+    }
+
+    suspend fun dismissBrainDumpPrompt(day: Long) {
+        val pd = ensurePlanDay(day)
+        dao.upsertPlanDay(pd.copy(brainDumpPromptDismissed = true))
     }
 
     suspend fun markRitualDone(day: Long, morning: Boolean) {
@@ -761,6 +770,9 @@ class Repository(
             audits = dao.auditsBetween(from, to),
             cards = dao.allCards(),
             focusSessions = dao.focusSessionsBetween(from, to),
+            supplements = dao.allSupplements(),
+            intakes = dao.intakesBetween(from, to),
+            today = today(),
         )
     }
 
@@ -792,6 +804,8 @@ class Repository(
             focusSessions = dao.allFocusSessions(),
             allHabits = dao.allHabitDefinitions(),
             brainNotes = dao.allNotes(),
+            supplements = dao.allSupplements(),
+            supplementIntakes = dao.allIntakes(),
         )
         return if (includeHealth) s else Exporter.withoutHealthData(s)
     }
@@ -799,6 +813,7 @@ class Repository(
     suspend fun professionalCsv(): String =
         Exporter.professionalCsv(dao.allProjects(), dao.allTasks(), focusStats = dao.taskFocusStats().associateBy { it.taskId })
     suspend fun checkInsCsv(): String = Exporter.checkInsCsv(dao.allCheckIns())
+    suspend fun intakesCsv(): String = Exporter.intakesCsv(dao.allSupplements(), dao.allIntakes())
     suspend fun experiencesCsv(): String = Exporter.experiencesCsv(dao.allExperiences())
 
     /** Crée le contenu d'une sauvegarde chiffrée (calcul coûteux : hors du thread principal). */
@@ -823,7 +838,7 @@ class Repository(
             dao.clearProfile(); dao.clearCheckIns(); dao.clearPlanDays(); dao.clearProjects(); dao.clearTasks()
             dao.clearHabitPlans(); dao.clearHabitLogs(); dao.clearExperiences(); dao.clearBlocks(); dao.clearAudits()
             dao.clearConsents(); dao.clearCards(); dao.clearReflections(); dao.clearPomodoro(); dao.clearFocusSessions()
-            dao.clearNotes()
+            dao.clearNotes(); dao.clearSupplements(); dao.clearIntakes()
             if (s.allHabits.isNotEmpty()) {
                 dao.clearHabitDefinitions()
                 dao.restoreHabitDefinitions(s.allHabits)
@@ -847,6 +862,8 @@ class Repository(
             dao.restoreReflections(s.reflections)
             dao.restoreFocusSessions(s.focusSessions)
             dao.restoreNotes(s.brainNotes)
+            dao.restoreSupplements(s.supplements)
+            dao.restoreIntakes(s.supplementIntakes)
             s.pomodoro?.let {
                 dao.upsertPomodoro(it.copy(running = false, endsAt = null, pausedRemainingMs = null, currentSessionId = null))
             }
@@ -854,6 +871,7 @@ class Repository(
         ensureSeeded()
         val profile = profileNow()
         reminders.rescheduleDaily(profile)
+        supplements.reschedule()
         dao.allBlocks().filter { it.isEssential && it.epochDay >= today && !it.done }.forEach { reminders.scheduleEssential(it) }
     }
 
@@ -861,8 +879,14 @@ class Repository(
     suspend fun wipeAll() {
         reminders.cancelAll()
         pomodoro.cancelSystemAlarms()
+        supplementsCancel()
         withContext(Dispatchers.IO) { db.clearAllTables() }
         ensureSeeded()
+    }
+
+    private suspend fun supplementsCancel() {
+        dao.clearSupplements()
+        supplements.reschedule()
     }
 
     private fun DayPlanner.BlockSpec.toBlock(day: Long) = PlanBlock(

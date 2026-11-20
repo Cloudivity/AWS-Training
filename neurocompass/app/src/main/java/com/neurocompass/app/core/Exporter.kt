@@ -14,6 +14,8 @@ import com.neurocompass.app.data.PomodoroState
 import com.neurocompass.app.data.Project
 import com.neurocompass.app.data.RecommendationAudit
 import com.neurocompass.app.data.RevisionCard
+import com.neurocompass.app.data.Supplement
+import com.neurocompass.app.data.SupplementIntake
 import com.neurocompass.app.data.Task
 import com.neurocompass.app.data.TaskFocusStat
 import com.neurocompass.app.data.UserProfile
@@ -49,6 +51,8 @@ data class DataSnapshot(
     /** Toutes les fiches d'habitudes (sauvegarde complète). */
     val allHabits: List<HabitDefinition> = emptyList(),
     val brainNotes: List<BrainNote> = emptyList(),
+    val supplements: List<Supplement> = emptyList(),
+    val supplementIntakes: List<SupplementIntake> = emptyList(),
 )
 
 /**
@@ -77,6 +81,14 @@ object Exporter {
                 it.sleepHours?.toString().orEmpty(),
                 it.note,
             )
+        },
+    )
+
+    fun intakesCsv(supplements: List<Supplement>, intakes: List<SupplementIntake>): String = csv(
+        listOf("date", "heure_prevue", "complement", "dose", "statut"),
+        intakes.sortedWith(compareBy({ it.epochDay }, { it.timeMinutes })).map { i ->
+            val s = supplements.firstOrNull { it.id == i.supplementId }
+            listOf(LocalDate.ofEpochDay(i.epochDay).toString(), i.timeMinutes.hhmm(), s?.name ?: "?", s?.dose.orEmpty(), i.status.label)
         },
     )
 
@@ -139,6 +151,9 @@ object Exporter {
         audits = s.audits.map { it.copy(inputSummary = "") },
         // Les pensées du vide-tête peuvent contenir des éléments intimes ou de santé.
         brainNotes = emptyList(),
+        // Compléments et prises : données de santé.
+        supplements = emptyList(),
+        supplementIntakes = emptyList(),
     )
 
     fun weeklyReportText(r: WeeklyReport): List<String> = buildList {
@@ -160,6 +175,7 @@ object Exporter {
         add("")
         add("Principaux obstacles : ${r.obstacles.joinToString("; ").ifBlank { "—" }}")
         add("Modification proposée : ${r.proposedChange} (${r.proposedChangeReason})")
+        if (r.supplementsPlanned > 0) add("Compléments : ${r.supplementsTaken} prise(s) confirmée(s) sur ${r.supplementsPlanned} prévue(s) (repère descriptif)")
         if (r.focusSessions > 0) add("Sessions de concentration terminées : ${r.focusSessions} (${r.focusMinutes} min)")
         if (r.reviews > 0) add("Révisions : ${r.reviews} carte(s), réussite ${r.reviewSuccessRate ?: 0} %")
         add("")

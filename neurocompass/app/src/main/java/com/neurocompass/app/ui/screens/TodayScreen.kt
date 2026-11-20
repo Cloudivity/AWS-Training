@@ -58,6 +58,9 @@ import com.neurocompass.app.data.HabitPlan
 import com.neurocompass.app.data.PlanBlock
 import com.neurocompass.app.data.PlanDay
 import com.neurocompass.app.data.PomodoroState
+import com.neurocompass.app.core.IntakeStatus
+import com.neurocompass.app.core.NoteStatus
+import com.neurocompass.app.core.SupplementSchedule
 import com.neurocompass.app.data.Repository
 import com.neurocompass.app.data.Task
 import com.neurocompass.app.data.UserProfile
@@ -104,6 +107,8 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
         val ra04: List<Pair<HabitPlan, HabitDefinition>>,
         val dueCards: Int,
         val pomodoro: PomodoroState,
+        val doses: List<SupplementSchedule.Dose>,
+        val notesToSort: Int,
     )
 
     private val ticker = flow {
@@ -113,7 +118,11 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
         }
     }.distinctUntilChanged()
 
-    private val dayFlow = combine(repo.profile.filterNotNull(), repo.planDay(today), repo.checkIn(today)) { p, d, c -> Triple(p, d, c) }
+    private val dayFlow = combine(repo.profile.filterNotNull(), repo.planDay(today), repo.checkIn(today), repo.notes()) { p, d, c, notes ->
+        DayInputs(p, d, c, notes.count { it.status == NoteStatus.A_TRIER })
+    }
+
+    private data class DayInputs(val profile: UserProfile, val planDay: PlanDay?, val checkIn: DailyCheckIn?, val notesToSort: Int)
 
     private val workFlow = combine(
         repo.tasks(),
@@ -122,10 +131,26 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
         repo.dismissedKeys(today).distinctUntilChanged(),
     ) { t, h, b, dis -> WorkInputs(t, h, b, dis) }
 
-    private val ra04Flow = combine(repo.habitPlans(), repo.habitDefinitions(), repo.pomodoro.state) { plans, defs, pomodoro ->
-        plans.filter { it.status == HabitPlanStatus.ACTIVE && it.ignoredInARow >= 3 }
-            .mapNotNull { plan -> defs.firstOrNull { it.id == plan.habitId }?.let { plan to it } } to pomodoro
+    private val ra04Flow = combine(
+        repo.habitPlans(),
+        repo.habitDefinitions(),
+        repo.pomodoro.state,
+        repo.supplements.supplements(),
+        repo.supplements.intakes(today, today),
+    ) { plans, defs, pomodoro, supplements, intakes ->
+        Extras(
+            ra04 = plans.filter { it.status == HabitPlanStatus.ACTIVE && it.ignoredInARow >= 3 }
+                .mapNotNull { plan -> defs.firstOrNull { it.id == plan.habitId }?.let { plan to it } },
+            pomodoro = pomodoro,
+            doses = SupplementSchedule.dosesFor(today, supplements, intakes),
+        )
     }
+
+    private data class Extras(
+        val ra04: List<Pair<HabitPlan, HabitDefinition>>,
+        val pomodoro: PomodoroState,
+        val doses: List<SupplementSchedule.Dose>,
+    )
 
     private data class WorkInputs(
         val tasks: List<Task>,
@@ -135,7 +160,8 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
     )
 
     val state: StateFlow<State?> = combine(dayFlow, workFlow, ticker, ra04Flow, repo.dueCardCount()) { day, work, now, extras, due ->
-        val (ra04, pomodoro) = extras
+        val ra04 = extras.ra04
+        val pomodoro = extras.pomodoro
         val (profile, planDay, checkIn) = day
         val input = AdaptiveEngine.Input(
             today = today,
@@ -161,6 +187,8 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
             ra04 = ra04,
             dueCards = due,
             pomodoro = pomodoro,
+            doses = if (profile.wellbeingConsent) extras.doses else emptyList(),
+            notesToSort = day.notesToSort,
         )
     }
         .onEach { st -> if (st.planDay != null) repo.recordSuggestedMode(today, st.decision) }
@@ -233,6 +261,12 @@ class TodayViewModel(private val repo: Repository) : ViewModel() {
 
     fun nowMinutes(): Int = repo.clock.nowMinutes()
 
+    fun confirmDose(dose: SupplementSchedule.Dose, status: IntakeStatus?) = viewModelScope.launch {
+        repo.supplements.confirm(SupplementSchedule.Slot(dose.supplement.id, dose.epochDay, dose.timeMinutes), status)
+    }
+
+    fun dismissBrainDumpPrompt() = viewModelScope.launch { repo.dismissBrainDumpPrompt(today) }
+
     fun openReview(onProject: (Long) -> Unit) = viewModelScope.launch { repo.projectWithMostDueCards()?.let(onProject) }
 }
 
@@ -293,6 +327,37 @@ fun TodayScreen(nav: NavController) {
 
             if (d.notes.isNotEmpty()) {
                 item { InfoCard("À noter", d.notes.joinToString("\n")) }
+            }
+
+            if (st.doses.isNotEmpty()) {
+                item {
+                    AppCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Compléments du jour", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { nav.navigate(Routes.SUPPLEMENTS) }) { Text("Gérer") }
+                        }
+                        st.doses.forEach { dose -> DoseRow(dose, vm.today, vm.nowMinutes()) { s -> vm.confirmDose(dose, s) } }
+                    }
+                }
+            }
+
+            // Vide-tête : proposer (une fois par jour) de transformer les pensées en tâches.
+            if (st.notesToSort > 0 && st.planDay?.brainDumpPromptDismissed != true &&
+                d.mode != DayMode.PAUSE && d.mode != DayMode.PRESERVATION
+            ) {
+                item {
+                    AppCard(container = MaterialTheme.colorScheme.surfaceContainer) {
+                        Text(
+                            "${st.notesToSort} pensée${if (st.notesToSort > 1) "s" else ""} dans ton vide-tête. Les transformer en tâches ?",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text("Une à une, avec la matrice d'Eisenhower si tu veux.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SoftButton("Trier maintenant", onClick = { nav.navigate(Routes.triage()) })
+                            TextButton(onClick = vm::dismissBrainDumpPrompt, modifier = Modifier.heightIn(min = 48.dp)) { Text("Pas aujourd'hui") }
+                        }
+                    }
+                }
             }
 
             // Rituels guidés : proposés au bon moment, jamais imposés.

@@ -14,8 +14,10 @@ import com.neurocompass.app.core.Energy
 import com.neurocompass.app.core.EvidenceLevel
 import com.neurocompass.app.core.HabitOutcome
 import com.neurocompass.app.core.HabitPlanStatus
+import com.neurocompass.app.core.IntakeStatus
 import com.neurocompass.app.core.NoteStatus
 import com.neurocompass.app.core.PomodoroPhase
+import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.ProjectDomain
 import com.neurocompass.app.core.ProjectStatus
 import com.neurocompass.app.core.RecResponse
@@ -103,6 +105,10 @@ data class PlanDay(
     val morningRitualDone: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     val eveningRitualDone: Boolean = false,
+    // --- Version 4 ---
+    /** « Pas aujourd'hui » répondu à la proposition de transformer le vide-tête en tâches. */
+    @ColumnInfo(defaultValue = "0")
+    val brainDumpPromptDismissed: Boolean = false,
 )
 
 @Serializable
@@ -151,6 +157,8 @@ data class Task(
     val deadlineDay: Long? = null,
     @ColumnInfo(defaultValue = "AUCUNE")
     val recurrence: Recurrence = Recurrence.AUCUNE,
+    // --- Version 4 : matrice d'Eisenhower (null = non classée) ---
+    val quadrant: Quadrant? = null,
 )
 
 /** Fiche d'habitude (§05 « Structure d'une fiche d'habitude »). */
@@ -357,4 +365,40 @@ data class BrainNote(
     val processedAt: Long? = null,
     /** Identifiants des tâches créées à partir de cette pensée, séparés par des virgules. */
     val taskIds: String = "",
+)
+
+/**
+ * Complément alimentaire défini par l'utilisateur : nom, dose libre, heures de prise.
+ * L'application rappelle et enregistre la confirmation, sans jamais conseiller.
+ */
+@Serializable
+@Entity(tableName = "supplement")
+data class Supplement(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** Texte libre saisi par l'utilisateur (ex. « 1 gélule »). */
+    val dose: String = "",
+    val note: String = "",
+    /** Heures de prise en minutes depuis minuit, séparées par des virgules. */
+    val times: String = "",
+    /** Jours (DayOfWeek.name) séparés par des virgules ; vide = tous les jours. */
+    val days: String = "",
+    val active: Boolean = true,
+    val remindersEnabled: Boolean = true,
+    val createdAt: Long = 0,
+)
+
+/** Confirmation (ou non) d'une prise prévue. */
+@Serializable
+@Entity(
+    tableName = "supplement_intake",
+    indices = [Index(value = ["supplementId", "epochDay", "timeMinutes"], unique = true), Index("epochDay")],
+)
+data class SupplementIntake(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val supplementId: Long,
+    val epochDay: Long,
+    val timeMinutes: Int,
+    val status: IntakeStatus,
+    val confirmedAt: Long,
 )

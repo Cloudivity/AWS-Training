@@ -1,6 +1,13 @@
 package com.neurocompass.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +62,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.neurocompass.app.core.Importance
+import com.neurocompass.app.core.Eisenhower
 import com.neurocompass.app.core.ProjectDomain
+import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.Recurrence
 import com.neurocompass.app.core.TaskQueries
 import com.neurocompass.app.core.TaskStatus
@@ -150,6 +159,8 @@ class TasksViewModel(private val repo: Repository) : ViewModel() {
         onStarted()
     }
 
+    fun setQuadrant(task: Task, q: Quadrant?) = viewModelScope.launch { repo.saveTask(task.copy(quadrant = q)) }
+
     fun clearClosed() = viewModelScope.launch {
         repo.clearClosedTasks()
         messages.emit(TaskMessage("Tâches terminées effacées."))
@@ -194,9 +205,14 @@ fun TasksScreen(nav: NavController) {
         Column(Modifier.padding(padding).fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Mes tâches") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Projets") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Matrice") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Projets") })
             }
-            if (tab == 0) TaskListContent(nav, vm) else ProjectsContent(nav, vm)
+            when (tab) {
+                0 -> TaskListContent(nav, vm)
+                1 -> MatrixContent(nav, vm)
+                else -> ProjectsContent(nav, vm)
+            }
         }
     }
 }
@@ -386,6 +402,7 @@ fun TaskRow(
                     if (task.priorityDay == today) add("priorité du jour")
                     if (task.isEssential) add("essentielle")
                     if (task.recurrence != Recurrence.AUCUNE) add(task.recurrence.label.lowercase())
+                    task.quadrant?.let { add(it.short) }
                     if (subtasks.isNotEmpty()) add("${subtasks.count { it.status == TaskStatus.FAITE }}/${subtasks.size} étapes")
                     focus?.let { add("${it.sessions} pomodoro${if (it.sessions > 1) "s" else ""}") }
                 }.joinToString(" · ")
@@ -440,5 +457,98 @@ private fun ProjectsContent(nav: NavController, vm: TasksViewModel) {
     }
     editProject?.let { p ->
         ProjectEditDialog(initial = p, onSave = { vm.saveProject(it); editProject = null }, onDismiss = { editProject = null })
+    }
+}
+
+/** Matrice d'Eisenhower : les tâches ouvertes réparties selon « important » et « urgent ». */
+@Composable
+private fun MatrixContent(nav: NavController, vm: TasksViewModel) {
+    val tasks by vm.tasks.collectAsStateWithLifecycle()
+    var classify by remember { mutableStateOf<Task?>(null) }
+    val matrix = Eisenhower.matrix(tasks, vm.today)
+    LazyColumn(
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                "Important pour toi, urgent ou non : à toi d'en juger. Rien n'oblige à remplir chaque case.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        listOf(Quadrant.FAIRE to Quadrant.PLANIFIER, Quadrant.DELEGUER to Quadrant.ABANDONNER).forEach { (left, right) ->
+            item(key = "row-${left.name}") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    listOf(left, right).forEach { q ->
+                        QuadrantCell(q, matrix[q].orEmpty(), Modifier.weight(1f).fillMaxHeight()) { classify = it }
+                    }
+                }
+            }
+        }
+        val unclassified = matrix[null].orEmpty()
+        item { SectionTitle("Non classées (${unclassified.size})") }
+        if (unclassified.isEmpty()) item { EmptyHint("Toutes les tâches ouvertes sont classées.") }
+        items(unclassified, key = { "u${it.id}" }) { t ->
+            AppCard {
+                Text(t.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clickable { nav.navigate(Routes.task(t.id)) })
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Eisenhower.suggest(t, vm.today)?.let { q ->
+                        AssistChip(onClick = { vm.setQuadrant(t, q) }, label = { Text("Suggestion : ${q.action}") })
+                    }
+                    TextButton(onClick = { classify = t }) { Text("Classer") }
+                }
+            }
+        }
+    }
+    classify?.let { t ->
+        AlertDialog(
+            onDismissRequest = { classify = null },
+            title = { Text(t.title) },
+            text = {
+                Column {
+                    Quadrant.entries.forEach { q ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { vm.setQuadrant(t, q); classify = null }) {
+                            RadioButton(selected = t.quadrant == q, onClick = { vm.setQuadrant(t, q); classify = null })
+                            Column {
+                                Text(q.action, style = MaterialTheme.typography.bodyLarge)
+                                Text(q.label, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { vm.setQuadrant(t, null); classify = null }) {
+                        RadioButton(selected = t.quadrant == null, onClick = { vm.setQuadrant(t, null); classify = null })
+                        Text("Non classée")
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { classify = null; nav.navigate(Routes.task(t.id)) }) { Text("Ouvrir la fiche") }
+                    TextButton(onClick = { classify = null }) { Text("Fermer") }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun QuadrantCell(q: Quadrant, tasks: List<Task>, modifier: Modifier, onTask: (Task) -> Unit) {
+    Surface(color = quadrantColor(q), shape = MaterialTheme.shapes.medium, modifier = modifier) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(q.action, style = MaterialTheme.typography.titleSmall)
+            Text(q.label, style = MaterialTheme.typography.labelSmall)
+            if (tasks.isEmpty()) Text("—", style = MaterialTheme.typography.bodySmall)
+            tasks.take(5).forEach { t ->
+                Text(
+                    "• ${t.title}",
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().clickable { onTask(t) }.padding(vertical = 4.dp),
+                )
+            }
+            if (tasks.size > 5) Text("+ ${tasks.size - 5} autre(s)", style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

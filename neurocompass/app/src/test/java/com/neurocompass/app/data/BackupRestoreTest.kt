@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.neurocompass.app.NoopPomodoroAlarms
 import com.neurocompass.app.NoopReminders
+import com.neurocompass.app.NoopSupplementAlarms
 import com.neurocompass.app.TestApp
 import com.neurocompass.app.core.BackupException
 import com.neurocompass.app.core.NoteStatus
@@ -28,7 +29,7 @@ private class MovableClock(var now: Long = 1_800_000_000_000L) : AppClock() {
 class BackupRestoreTest {
 
     private fun newRepo(clock: AppClock = AppClock()): Repository =
-        Repository(AppDatabase.inMemory(ApplicationProvider.getApplicationContext()), NoopReminders, NoopPomodoroAlarms, clock)
+        Repository(AppDatabase.inMemory(ApplicationProvider.getApplicationContext()), NoopReminders, NoopPomodoroAlarms, NoopSupplementAlarms, clock)
 
     @Test
     fun sauvegardePuisRestaurationSurUnNouveauTelephone() = runBlocking {
@@ -42,6 +43,12 @@ class BackupRestoreTest {
         source.pomodoro.stop()
         val habitId = source.habitDefinitions().first().first().id
         source.adoptHabit(habitId, "après le café", com.neurocompass.app.core.Cadence.QUOTIDIENNE, 2)
+
+        val suppId = source.supplements.save(Supplement(name = "Vitamine D", dose = "1 capsule", times = "480"))
+        source.supplements.confirm(
+            com.neurocompass.app.core.SupplementSchedule.Slot(suppId, source.today(), 480),
+            com.neurocompass.app.core.IntakeStatus.PRIS,
+        )
 
         val file = source.createBackup("une phrase secrète".toCharArray())
 
@@ -61,6 +68,8 @@ class BackupRestoreTest {
         assertEquals(1, target.focusSessionsBetween(target.today(), target.today()).first().size)
         assertEquals(habitId, target.habitPlans().first().single().habitId)
         assertEquals(17, target.habitDefinitions().first().size)
+        assertEquals("Vitamine D", target.supplements.supplements().first().single().name)
+        assertEquals(1, target.supplements.intakes(target.today(), target.today()).first().size)
         val pomodoro = target.pomodoro.current()
         assertTrue(!pomodoro.running && pomodoro.endsAt == null)
     }

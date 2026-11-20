@@ -46,6 +46,8 @@ import com.neurocompass.app.ui.screens.BackupScreen
 import com.neurocompass.app.ui.screens.BrainDumpScreen
 import com.neurocompass.app.ui.screens.ErrorLogScreen
 import com.neurocompass.app.ui.screens.RitualScreen
+import com.neurocompass.app.ui.screens.SupplementEditScreen
+import com.neurocompass.app.ui.screens.SupplementsScreen
 import com.neurocompass.app.ui.screens.TriageScreen
 import androidx.compose.runtime.key
 import androidx.lifecycle.ViewModel
@@ -104,6 +106,10 @@ object Routes {
     const val RITUAL = "rituel"
     const val BACKUP = "backup"
     const val ERRORS = "erreurs"
+    const val SUPPLEMENTS = "complements"
+    const val SUPPLEMENT = "complement"
+
+    fun supplement(id: Long = 0) = "$SUPPLEMENT/$id"
 
     fun ritual(morning: Boolean) = "$RITUAL/${if (morning) "matin" else "soir"}"
     fun triage(noteId: Long? = null) = "$TRIAGE?noteId=${noteId ?: -1}"
@@ -155,12 +161,14 @@ fun NeuroCompassRoot(pendingRoute: String? = null, onRouteConsumed: () -> Unit =
         repo.ensureSeeded()
         repo.dailyRollover()
         repo.pomodoro.reconcile()
+        repo.supplements.reschedule()
         ready = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (ready) scope.launch {
             repo.dailyRollover()
             repo.pomodoro.reconcile()
+            repo.supplements.reschedule()
         }
     }
     val profile by repo.profile.collectAsStateWithLifecycle(initialValue = null)
@@ -273,6 +281,11 @@ private fun MainNavigation(pendingRoute: String?, onRouteConsumed: () -> Unit) {
             ) { e -> TriageScreen(nav, e.arguments?.getLong("noteId")?.takeIf { it > 0 }) }
             composable(Routes.BACKUP) { BackupScreen(nav) }
             composable(Routes.ERRORS) { ErrorLogScreen(nav) }
+            composable(Routes.SUPPLEMENTS) { SupplementsScreen(nav) }
+            composable(
+                "${Routes.SUPPLEMENT}/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { e -> SupplementEditScreen(nav, e.arguments!!.getLong("id")) }
             composable(
                 "${Routes.RITUAL}/{kind}",
                 arguments = listOf(navArgument("kind") { type = NavType.StringType }),

@@ -87,6 +87,7 @@ object TaskQueries {
     fun comparator(sort: Sort, today: Long): Comparator<Task> = when (sort) {
         Sort.PRIORITE -> compareByDescending<Task> { it.priorityDay == today }
             .thenByDescending { it.isEssential }
+            .thenBy { Quadrant.rank(it.quadrant) }
             .thenByDescending { it.importance }
             .thenBy { it.deadlineDay ?: Long.MAX_VALUE }
             .thenBy { it.plannedDay ?: Long.MAX_VALUE }

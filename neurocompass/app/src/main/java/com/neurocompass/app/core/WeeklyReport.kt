@@ -8,6 +8,8 @@ import com.neurocompass.app.data.HabitLog
 import com.neurocompass.app.data.PlanDay
 import com.neurocompass.app.data.RecommendationAudit
 import com.neurocompass.app.data.RevisionCard
+import com.neurocompass.app.data.Supplement
+import com.neurocompass.app.data.SupplementIntake
 import com.neurocompass.app.data.Task
 import java.time.Instant
 import java.time.LocalDate
@@ -33,6 +35,8 @@ data class WeeklyReport(
     val trend: List<TrendPoint>,
     val focusSessions: Int = 0,
     val focusMinutes: Int = 0,
+    val supplementsTaken: Int = 0,
+    val supplementsPlanned: Int = 0,
 ) {
     data class ModeStat(val mode: DayMode, val days: Int, val avgFatigue: Double?, val avgMotivation: Double?, val avgPleasure: Double?)
     data class TrendPoint(val epochDay: Long, val motivation: Int?, val pleasure: Int?, val fatigue: Int?, val attention: Int?)
@@ -65,6 +69,9 @@ object WeeklyReportBuilder {
         audits: List<RecommendationAudit>,
         cards: List<RevisionCard>,
         focusSessions: List<FocusSession> = emptyList(),
+        supplements: List<Supplement> = emptyList(),
+        intakes: List<SupplementIntake> = emptyList(),
+        today: Long = Long.MAX_VALUE,
         zone: ZoneId = ZoneId.systemDefault(),
     ): WeeklyReport {
         val from = weekStart.toEpochDay()
@@ -170,6 +177,11 @@ object WeeklyReportBuilder {
         val rate = if (weekReviews.isEmpty()) null else
             (weekReviews.sumOf { it.successes } * 100 / weekReviews.sumOf { it.reviews }.coerceAtLeast(1))
 
+        // Compléments : uniquement les jours écoulés de la semaine, sans jugement.
+        val lastDay = minOf(to, today)
+        val supplementStats = if (supplements.isEmpty() || lastDay < from) 0 to 0 else
+            SupplementSchedule.adherence(from, lastDay, supplements, intakes)
+
         val trend = (from..to).map { d ->
             val c = weekCheckIns.firstOrNull { it.epochDay == d }
             WeeklyReport.TrendPoint(d, c?.motivation, c?.pleasure, c?.fatigue, c?.attention)
@@ -192,6 +204,8 @@ object WeeklyReportBuilder {
             trend = trend,
             focusSessions = weekFocus.size,
             focusMinutes = weekFocus.sumOf { it.actualSeconds } / 60,
+            supplementsTaken = supplementStats.first,
+            supplementsPlanned = supplementStats.second,
         )
     }
 

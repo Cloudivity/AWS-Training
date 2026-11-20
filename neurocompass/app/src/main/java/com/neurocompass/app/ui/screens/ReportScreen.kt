@@ -104,7 +104,7 @@ class ReportViewModel(private val repo: Repository) : ViewModel() {
         reflection = updated
     }
 
-    suspend fun healthCsv(): String = repo.checkInsCsv() + "\n" + repo.experiencesCsv()
+    suspend fun healthCsv(): String = repo.checkInsCsv() + "\n" + repo.experiencesCsv() + "\n" + repo.intakesCsv()
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -175,6 +175,11 @@ fun ReportScreen(nav: NavController) {
                         }
                         Text("Comparaison descriptive : elle ne dit pas qu'un mode « marche mieux ».", style = MaterialTheme.typography.bodySmall)
                     }
+                }
+
+                if (r.supplementsPlanned > 0) {
+                    SectionTitle("Compléments")
+                    Text("${r.supplementsTaken} prise(s) confirmée(s) sur ${r.supplementsPlanned} prévue(s). Repère descriptif, sans objectif.")
                 }
 
                 if (r.reviews > 0) {

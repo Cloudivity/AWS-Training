@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.neurocompass.app.core.Importance
 import com.neurocompass.app.core.ProjectDomain
+import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.Recurrence
 import com.neurocompass.app.core.TaskContext
 import com.neurocompass.app.core.TaskStatus
@@ -223,6 +224,12 @@ fun TaskDetailScreen(nav: NavController, taskId: Long, projectId: Long?) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(2, 10, 15, 25, 45, 60, 90).forEach { m -> FilterChip(selected = t.durationMinutes == m, onClick = { vm.edit { it.copy(durationMinutes = m) } }, label = { Text("$m min") }) }
             }
+            Text("Matrice d'Eisenhower", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = t.quadrant == null, onClick = { vm.edit { it.copy(quadrant = null) } }, label = { Text("Non classée") })
+                Quadrant.entries.forEach { q -> FilterChip(selected = t.quadrant == q, onClick = { vm.edit { it.copy(quadrant = q) } }, label = { Text(q.action) }) }
+            }
+            t.quadrant?.let { Text("${it.label} — ${it.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text("Importance", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(Importance.BASSE, Importance.NORMALE, Importance.HAUTE).forEach { v ->

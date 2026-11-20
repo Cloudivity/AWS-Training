@@ -326,7 +326,49 @@ interface AppDao {
     @Query("UPDATE brain_note SET status = 'ARCHIVEE', processedAt = :now WHERE status = 'A_TRIER' AND createdAt < :before")
     suspend fun archiveNotesBefore(before: Long, now: Long): Int
 
+    // --- Compléments -----------------------------------------------------------------------
+    @Query("SELECT * FROM supplement ORDER BY name")
+    fun observeSupplements(): Flow<List<Supplement>>
+
+    @Query("SELECT * FROM supplement")
+    suspend fun allSupplements(): List<Supplement>
+
+    @Query("SELECT * FROM supplement WHERE id = :id")
+    suspend fun getSupplement(id: Long): Supplement?
+
+    @Insert
+    suspend fun insertSupplement(s: Supplement): Long
+
+    @Update
+    suspend fun updateSupplement(s: Supplement)
+
+    @Query("DELETE FROM supplement WHERE id = :id")
+    suspend fun deleteSupplement(id: Long)
+
+    @Query("DELETE FROM supplement_intake WHERE supplementId = :id")
+    suspend fun deleteIntakesOf(id: Long)
+
+    @Query("SELECT * FROM supplement_intake WHERE epochDay BETWEEN :from AND :to")
+    fun observeIntakesBetween(from: Long, to: Long): Flow<List<SupplementIntake>>
+
+    @Query("SELECT * FROM supplement_intake WHERE epochDay BETWEEN :from AND :to")
+    suspend fun intakesBetween(from: Long, to: Long): List<SupplementIntake>
+
+    @Query("SELECT * FROM supplement_intake")
+    suspend fun allIntakes(): List<SupplementIntake>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertIntake(intake: SupplementIntake)
+
+    @Query("DELETE FROM supplement_intake WHERE supplementId = :supplementId AND epochDay = :day AND timeMinutes = :time")
+    suspend fun deleteIntake(supplementId: Long, day: Long, time: Int)
+
     // --- Restauration d'une sauvegarde ------------------------------------------------------
+    @Query("DELETE FROM supplement") suspend fun clearSupplements()
+    @Query("DELETE FROM supplement_intake") suspend fun clearIntakes()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreSupplements(items: List<Supplement>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreIntakes(items: List<SupplementIntake>)
+
     @Query("DELETE FROM user_profile") suspend fun clearProfile()
     @Query("DELETE FROM daily_checkin") suspend fun clearCheckIns()
     @Query("DELETE FROM plan_day") suspend fun clearPlanDays()

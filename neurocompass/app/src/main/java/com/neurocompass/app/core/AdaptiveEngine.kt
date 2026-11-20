@@ -316,6 +316,7 @@ object AdaptiveEngine {
                 compareByDescending<Task> { it.priorityDay == input.today }
                     .thenByDescending { it.isEssential }
                     .thenByDescending { it.status == TaskStatus.EN_COURS }
+                    .thenBy { Quadrant.rank(it.quadrant) }
                     .thenByDescending { it.importance }
                     .thenBy { it.deadlineDay ?: Long.MAX_VALUE }
                     .thenBy { it.plannedDay ?: Long.MAX_VALUE }

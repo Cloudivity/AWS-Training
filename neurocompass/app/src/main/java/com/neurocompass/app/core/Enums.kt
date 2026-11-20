@@ -222,3 +222,35 @@ enum class NoteStatus(val label: String) {
     REGLEE("Réglée"),
     ARCHIVEE("Archivée"),
 }
+
+/**
+ * Matrice d'Eisenhower. « Urgent » et « important » sont des appréciations personnelles,
+ * jamais des injonctions ; le dernier quadrant peut être laissé de côté sans culpabilité.
+ */
+@Serializable
+enum class Quadrant(
+    val label: String,
+    val action: String,
+    val hint: String,
+    val short: String,
+    val urgent: Boolean,
+    val important: Boolean,
+    val rank: Int,
+) {
+    FAIRE("Urgent et important", "À faire", "Aujourd'hui, en version courte si besoin.", "à faire", true, true, 0),
+    PLANIFIER("Important, pas urgent", "À planifier", "Le plus précieux : lui réserver un moment.", "à planifier", false, true, 1),
+    DELEGUER("Urgent, pas important", "À déléguer ou alléger", "Confier, simplifier ou faire vite.", "à alléger", true, false, 3),
+    ABANDONNER("Ni urgent ni important", "À laisser de côté", "Peut attendre ou disparaître, sans culpabilité.", "facultatif", false, false, 4),
+    ;
+
+    companion object {
+        fun of(urgent: Boolean, important: Boolean): Quadrant = entries.first { it.urgent == urgent && it.important == important }
+
+        /** Rang de tri : une tâche non classée se place entre « planifier » et « alléger ». */
+        fun rank(q: Quadrant?): Int = q?.rank ?: 2
+    }
+}
+
+/** Confirmation d'une prise de complément. */
+@Serializable
+enum class IntakeStatus(val label: String) { PRIS("Pris"), NON_PRIS("Pas aujourd'hui") }

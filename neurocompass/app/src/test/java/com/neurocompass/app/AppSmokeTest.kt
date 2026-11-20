@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.neurocompass.app.data.AppDatabase
 import com.neurocompass.app.core.PomodoroPhase
+import com.neurocompass.app.core.SupplementSchedule
+import com.neurocompass.app.data.SupplementAlarmGateway
 import com.neurocompass.app.data.PlanBlock
 import com.neurocompass.app.data.PomodoroAlarmGateway
 import com.neurocompass.app.data.ReminderGateway
@@ -24,7 +26,15 @@ import org.robolectric.annotation.Config
 
 /** Application de test : base Room en mémoire (sans SQLCipher natif) et rappels factices. */
 class TestApp : NeuroCompassApp() {
-    override fun createContainer(): AppContainer = AppContainer(this, AppDatabase.inMemory(this), NoopReminders, NoopPomodoroAlarms)
+    override fun createContainer(): AppContainer =
+        AppContainer(this, AppDatabase.inMemory(this), NoopReminders, NoopPomodoroAlarms, NoopSupplementAlarms)
+}
+
+object NoopSupplementAlarms : SupplementAlarmGateway {
+    override fun scheduleNext(atMillis: Long?) = Unit
+    override fun scheduleSnooze(slot: SupplementSchedule.Slot, atMillis: Long) = Unit
+    override fun notifyDose(slot: SupplementSchedule.Slot, title: String, text: String, silent: Boolean) = Unit
+    override fun cancelDose(slot: SupplementSchedule.Slot) = Unit
 }
 
 object NoopPomodoroAlarms : PomodoroAlarmGateway {
@@ -76,6 +86,8 @@ class AppSmokeTest {
 
     @Test
     fun parcoursComplet() {
+        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         // Accueil initial.
         waitFor("Bienvenue")
         click("Enregistrer localement mes données de bien-être", substring = true)
@@ -120,14 +132,25 @@ class AppSmokeTest {
         click("Pro")
         click("Déposer")
         waitFor("Penser à appeler le plombier")
-        click("Trier une à une (1)")
-        click("En faire une tâche")
+        waitFor("Veux-tu transformer ces pensées en tâches maintenant ?")
+        click("Oui, trier maintenant")
+        // Matrice d'Eisenhower : important et urgent → à faire aujourd'hui.
+        waitFor("Matrice d'Eisenhower (facultatif)")
+        rule.onAllNodesWithText("Oui")[0].performClick()
+        rule.onAllNodesWithText("Oui")[1].performClick()
+        waitFor("Urgent et important")
+        click("En faire une tâche pour aujourd'hui")
         waitFor("Toute première étape")
-        click("Aujourd'hui")
+        waitFor("Ajouter à mes priorités du jour (3 maximum)")
         click("Créer la tâche")
         waitFor("Tri terminé.")
         click("Voir mes tâches")
         waitFor("Appeler le plombier")
+        waitFor("à faire", substring = true)
+        click("Matrice")
+        waitFor("• Appeler le plombier")
+        waitFor("Non classées", substring = true)
+        click("Mes tâches")
         click("Aujourd'hui")
 
         // Gestion de tâches : ajout rapide, fiche détaillée.
@@ -204,6 +227,20 @@ class AppSmokeTest {
         click("Réglages")
         waitFor("Organisation de la semaine")
         back()
+        // Compléments : définir un complément et confirmer la prise.
+        click("Compléments")
+        waitFor("Rappel de prise uniquement", substring = true)
+        click("Ajouter un complément")
+        waitFor("Heures de prise")
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("Magnésium")
+        click("Matin 08:00")
+        click("Enregistrer")
+        waitFor("Magnésium")
+        waitFor("08:00 · tous les jours · rappel activé")
+        click("Pris")
+        waitFor("Annuler la réponse")
+        back()
+
         click("Sauvegarde et restauration")
         waitFor("Dernière sauvegarde : jamais")
         waitFor("Choisir un fichier de sauvegarde")
