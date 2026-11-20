@@ -1,0 +1,16 @@
+{
+  "name": "architasc",
+  "version": "0.9.0",
+  "description": "ArchiTASC — pilotage des dossiers d'architecture (DAT, Pré-TASC, TASC) — prototype local sans dépendance",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server/index.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/index.js",
+    "start:xlsx": "node server/index.js --stockage=xlsx",
+    "start:memoire": "node server/index.js --stockage=memoire",
+    "reinitialiser": "node server/index.js --reinitialiser",
+    "test": "node --test tests/recette.test.js"
+  }
+}

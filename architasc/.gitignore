@@ -1,0 +1,5 @@
+# Données générées au lancement (base XML/Excel, dépôts SharePoint simulés)
+data/*
+!data/.gitkeep
+node_modules/
+*.log
