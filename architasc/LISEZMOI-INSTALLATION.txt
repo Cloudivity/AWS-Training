@@ -1,0 +1,32 @@
+ARCHITASC - INSTALLATION SUR UN PC WINDOWS
+==========================================
+
+Ce paquet contient tout le necessaire, y compris le moteur Node.js (aucun autre
+logiciel a installer, aucun droit administrateur requis).
+
+1. Si Windows a bloque le fichier telecharge : clic droit sur le .zip > Proprietes >
+   cocher "Debloquer" > OK, puis decompresser.
+2. Decompresser le .zip (clic droit > Extraire tout...).
+3. Ouvrir le dossier ArchiTASC et double-cliquer sur "Installer ArchiTASC.bat".
+   - L'application est installee dans  %LOCALAPPDATA%\Programs\ArchiTASC
+   - Un raccourci "ArchiTASC" est cree sur le Bureau et dans le menu Demarrer.
+4. Double-cliquer sur le raccourci "ArchiTASC" : l'application s'ouvre dans le
+   navigateur a l'adresse http://localhost:3000
+   Fermez la fenetre noire "ArchiTASC" pour arreter l'application.
+
+Utilisation sans installation (version portable) : double-cliquer directement sur
+"demarrer.bat" dans le dossier decompresse.
+
+Donnees : elles sont enregistrees dans le sous-dossier "data" (base XML, PDF publies,
+comptes rendus). Une reinstallation ou une mise a jour les conserve.
+Sauvegarde / restauration : menu Administration > Donnees.
+
+Desinstallation : menu Demarrer > "Desinstaller ArchiTASC" (les donnees peuvent
+etre conservees).
+
+Si Windows affiche "Windows a protege votre ordinateur" (SmartScreen) au lancement
+d'un script : cliquer sur "Informations complementaires" puis "Executer quand meme".
+
+Premier lancement : un jeu de demonstration est cree. Le selecteur en haut a droite
+permet de choisir le profil (responsable, architecte, secretariat, presidence...).
+Pour repartir de zero : Administration > Donnees > Reinitialiser.

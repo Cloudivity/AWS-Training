@@ -6,19 +6,37 @@ Le responsable du département retrouve, pour chaque projet, **qui intervient**,
 
 ---
 
-## 1. Démarrage en 1 minute
+## 1. Installation et démarrage
 
-**Prérequis : Node.js 18 ou supérieur** ([nodejs.org](https://nodejs.org)). C'est tout : l'application n'a **aucune dépendance npm**, il n'y a **rien à installer** (pas de `npm install`), ce qui la rend utilisable derrière un proxy d'entreprise.
+### Sur un PC Windows : paquet d'installation complet (recommandé)
+
+Le paquet `ArchiTASC-installation-windows-v<version>.zip` contient **tout le nécessaire, y compris le moteur Node.js** (aucun logiciel à installer, aucun droit administrateur requis) :
+
+1. Décompresser le zip (si Windows l'a bloqué : clic droit › Propriétés › « Débloquer »).
+2. Double-cliquer sur **`Installer ArchiTASC.bat`** : l'application est copiée dans `%LOCALAPPDATA%\Programs\ArchiTASC` et un raccourci **ArchiTASC** est créé sur le Bureau et dans le menu Démarrer.
+3. Le raccourci démarre le serveur et **ouvre le navigateur** sur http://localhost:3000. Fermer la fenêtre « ArchiTASC » arrête l'application (les données sont sauvegardées).
+
+Sans installation (mode portable) : double-cliquer sur `demarrer.bat` dans le dossier décompressé. Désinstallation : menu Démarrer › « Désinstaller ArchiTASC » (les données peuvent être conservées). Une réinstallation ou mise à jour conserve le dossier `data`. Le détail figure dans `LISEZMOI-INSTALLATION.txt`.
+
+Le paquet se reconstruit avec `npm run paquet:windows` : le script télécharge le `node.exe` officiel (via le registre npm), **vérifie son empreinte SHA-256 contre celle publiée par nodejs.org**, puis produit le zip dans `dist/`.
+
+### Avec Node.js déjà installé (Windows, macOS, Linux)
+
+**Prérequis : Node.js 18 ou supérieur** ([nodejs.org](https://nodejs.org)). L'application n'a **aucune dépendance npm** : il n'y a rien à installer (pas de `npm install`).
 
 | Système | Lancement |
 |---|---|
 | Windows | double-cliquer sur `demarrer.bat` |
 | macOS / Linux | `sh demarrer.sh` (ou `./demarrer.sh`) |
-| Toute plateforme | `npm start` ou `node server/index.js` |
+| Toute plateforme | `npm start` ou `node server/index.js --ouvrir` |
 
-Puis ouvrir **http://localhost:3000**.
+Puis ouvrir **http://localhost:3000** (ouvert automatiquement par les lanceurs).
 
 Au premier lancement, un jeu de démonstration réaliste est créé (7 projets, 9 DAT, séances passées et à venir, remarques, décisions, réserves, PDF publiés…), avec des dates calculées par rapport au jour courant.
+
+### Couleurs
+
+L'interface, les PDF et les exports Excel reprennent une palette inspirée de l'identité Safran : **bleu Safran `#1999D4`** (accents, indicateurs) avec une nuance foncée `#137AAD` pour les boutons et liens (contraste accessible), et **gris Safran `#4F5468`** (navigation, en-têtes). La charte officielle étant en accès restreint, ces valeurs proviennent de références publiques du logo : elles sont regroupées en tête de `public/css/app.css` (variables `--marque-…`) pour être remplacées par les codes du kit graphique officiel.
 
 ### Options
 
@@ -30,6 +48,7 @@ Au premier lancement, un jeu de démonstration réaliste est créé (7 projets, 
 | `--stockage=memoire` | mémoire seule, rien n'est écrit (données perdues à l'arrêt) |
 | `--fichier=chemin` | fichier de données à utiliser (variable `FICHIER_DONNEES`) |
 | `--reinitialiser` | archive le fichier existant et recrée le jeu de démonstration |
+| `--ouvrir` | ouvre le navigateur une fois le serveur prêt ; si ArchiTASC tourne déjà, ouvre simplement le navigateur dessus |
 
 Raccourcis : `npm run start:xlsx`, `npm run start:memoire`, `npm run reinitialiser`.
 Une copie `.bak` du fichier est conservée à chaque sauvegarde. L'écran *Administration › Données* permet aussi de télécharger une sauvegarde XML/Excel, de la restaurer et de réinitialiser la démonstration.
@@ -106,6 +125,7 @@ architasc/
 │   ├── services/           Adaptateurs simulés : messagerie, SharePoint
 │   └── api/routes.js       API REST (JSON)
 ├── public/                 Interface web (Vue 3 embarqué, sans CDN ni compilation)
+├── outils/                 Construction du paquet d'installation Windows (Node.js embarqué)
 ├── tests/                  Tests de recette A1–A8
 ├── docs/                   Architecture détaillée et feuille de route
 └── data/                   Données générées (base XML/Excel, dépôts SharePoint simulés)

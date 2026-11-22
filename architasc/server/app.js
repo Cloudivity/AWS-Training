@@ -14,7 +14,7 @@ const { App } = require('./domain/context');
 const SP = require('./services/sharepoint');
 const routes = require('./api/routes');
 
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const COOKIE = 'architasc_user';
 const UTILISATEUR_DEFAUT = 'cmartin';
 

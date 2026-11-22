@@ -81,8 +81,8 @@ function pdfDat(app, pub, numeroEdition, motifRectificatif) {
   });
   pdf.spacer(20);
   pdf.text('DOSSIER D’ARCHITECTURE TECHNIQUE — ÉDITION DE RÉFÉRENCE', { font: 'F2', size: 10, color: '#6b7280' });
-  pdf.text(`${lt} ${v.numero} — ${dat.titre}`, { font: 'F2', size: 20, color: '#1f3a5f', spaceAfter: 2 });
-  pdf.text(`${projet.intitule} (${projet.id})`, { size: 13, color: '#22324a', spaceAfter: 14 });
+  pdf.text(`${lt} ${v.numero} — ${dat.titre}`, { font: 'F2', size: 20, color: '#4F5468', spaceAfter: 2 });
+  pdf.text(`${projet.intitule} (${projet.id})`, { size: 13, color: '#3A3E4F', spaceAfter: 14 });
   pdf.banner(`Décision TASC : ${R.ISSUES[dec.issue].toUpperCase()} — séance du ${fmtDateLong(dec.date)}`, { fill: dec.issue === 'VALIDE' ? '#e7f5ec' : '#fff4e0', color: dec.issue === 'VALIDE' ? '#17643a' : '#8a4b00', size: 12 });
   pdf.keyValues([
     ['Projet', `${projet.id} — ${projet.intitule}`],

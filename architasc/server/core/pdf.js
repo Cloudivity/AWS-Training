@@ -155,14 +155,14 @@ class PdfBuilder {
     const size = level === 1 ? 15 : level === 2 ? 12.5 : 11;
     this.ensure(size * 3);
     this.y += level === 1 ? 8 : 6;
-    this.text(str, { font: 'F2', size, color: level === 1 ? '#1f3a5f' : '#22324a', spaceAfter: 2 });
+    this.text(str, { font: 'F2', size, color: level === 1 ? '#4F5468' : '#3A3E4F', spaceAfter: 2 });
     if (level <= 2) {
-      this.line(this.m.l, this.y + 1, this.m.l + this.cw, this.y + 1, { color: level === 1 ? '#1f3a5f' : '#c8ced8', width: level === 1 ? 1 : 0.5 });
+      this.line(this.m.l, this.y + 1, this.m.l + this.cw, this.y + 1, { color: level === 1 ? '#4F5468' : '#c8ced8', width: level === 1 ? 1 : 0.5 });
       this.y += 6;
     }
   }
 
-  banner(str, { fill = '#eef3fa', color = '#1f3a5f', font = 'F2', size = 10 } = {}) {
+  banner(str, { fill = '#E3F3FB', color = '#4F5468', font = 'F2', size = 10 } = {}) {
     const lines = this.wrap(str, font, size, this.cw - 16);
     const h = lines.length * size * 1.4 + 10;
     this.ensure(h + 4);
@@ -186,7 +186,7 @@ class PdfBuilder {
   }
 
   /** columns: [{ header, width (fraction) }], rows: [[cellules]] */
-  table(columns, rows, { size = 8.5, headerFill = '#1f3a5f', zebra = '#f5f7fa' } = {}) {
+  table(columns, rows, { size = 8.5, headerFill = '#4F5468', zebra = '#f5f7fa' } = {}) {
     const widths = columns.map((c) => c.width * this.cw);
     const pad = 4;
     const lh = size * 1.35;
@@ -237,8 +237,8 @@ class PdfBuilder {
       const saved = this.page;
       this.page = { ops: [] };
       if (header) {
-        this.rawText(this.m.l, 30, header, { font: 'F2', size: 8, color: '#1f3a5f' });
-        this.line(this.m.l, 44, this.W - this.m.r, 44, { color: '#1f3a5f', width: 0.8 });
+        this.rawText(this.m.l, 30, header, { font: 'F2', size: 8, color: '#4F5468' });
+        this.line(this.m.l, 44, this.W - this.m.r, 44, { color: '#4F5468', width: 0.8 });
       }
       const f = typeof footer === 'function' ? footer(i + 1, total) : footer || `Page ${i + 1} / ${total}`;
       this.line(this.m.l, this.H - 42, this.W - this.m.r, this.H - 42);
