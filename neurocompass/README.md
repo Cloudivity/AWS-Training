@@ -93,6 +93,16 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
   pour choisir la prochaine action.
 - Mise à jour sans perte depuis toutes les versions précédentes (migrations Room 1 → 2 → 3 → 4 testées).
 
+### Ajouts de la version 1.4
+- **Dictée vocale** dans le vide-tête, l'ajout rapide de tâches, la fiche tâche (intitulé et notes) et la saisie rapide
+  du minuteur : tu parles, le texte s'affiche puis tu le relis avant de valider. Écoute continue jusqu'à « Terminer »
+  (ou deux silences) ; dans le vide-tête, chaque pause crée une nouvelle pensée ; dans les tâches, une phrase comme
+  « appeler le plombier et réserver le restaurant » peut être séparée en plusieurs tâches.
+- **Confidentialité** : reconnaissance **hors ligne** du téléphone en priorité (Android 12+), l'audio ne quitte pas
+  l'appareil ; si le français hors ligne manque, le téléphone lance son téléchargement. Le service vocal en ligne du
+  téléphone (souvent Google) n'est utilisé qu'avec un accord explicite, révocable dans Confidentialité. L'audio n'est
+  jamais enregistré et l'application ne demande toujours pas l'accès à Internet.
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -129,10 +139,11 @@ app/src/main/java/com/neurocompass/app/
 │   ├── Backup.kt            sauvegarde chiffrée (AES-GCM + PBKDF2)
 │   ├── Eisenhower.kt        matrice d'Eisenhower (classement, suggestions)
 │   ├── Supplements.kt       prises de compléments : planning, prochain rappel
+│   ├── VoiceText.kt         mise en forme du texte dicté, découpage en tâches
 │   └── SpacedRepetition.kt  révisions espacées
 ├── data/            Room + SQLCipher, entités du §10, dépôt, Pomodoro, gestion de clé Keystore, données initiales
 ├── notifications/   WorkManager (check-in, rendez-vous essentiels) et alarmes du Pomodoro
-└── ui/              Jetpack Compose : navigation, thème, écrans
+└── ui/              Jetpack Compose : navigation, thème, écrans, dictée vocale (ui/voice)
 ```
 
 ## Construire et installer
@@ -161,7 +172,8 @@ Pour une version release signée, configurer une clé de signature (`signingConf
   santé dans l'export professionnel ; rien après l'heure du coucher ; fonctionnement sans IA ; pause sans justification).
 - `EngineTest` : moteur, réduction de tâches, agenda, notifications, coach, révisions, bilan.
 - `TasksAndPomodoroTest`, `PomodoroControllerTest` : règles et machine à états du minuteur, vues et récurrence des tâches.
-- `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 → 1.3 sans perte de données.
+- `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 → 1.3 → 1.4 sans perte de données.
+- `DictationTest` : écoute continue, silences, français hors ligne absent, annulation, mise en forme du texte dicté.
 - `EisenhowerAndSupplementsTest`, `SupplementControllerTest` : matrice, planning des prises, rappels, report de
   15 minutes, silence la nuit, confirmations.
 - `BrainDumpAndBackupTest`, `BackupRestoreTest` : vide-tête, chiffrement, sauvegarde puis restauration complète,

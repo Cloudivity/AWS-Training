@@ -46,6 +46,10 @@ import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.Recurrence
 import com.neurocompass.app.core.TaskContext
 import com.neurocompass.app.core.TaskStatus
+import com.neurocompass.app.core.VoiceText
+import com.neurocompass.app.ui.voice.MicButton
+import com.neurocompass.app.ui.voice.VoiceBanner
+import com.neurocompass.app.ui.voice.rememberVoiceInput
 import com.neurocompass.app.core.hhmm
 import com.neurocompass.app.data.Repository
 import com.neurocompass.app.data.ScheduleResult
@@ -172,6 +176,8 @@ fun TaskDetailScreen(nav: NavController, taskId: Long, projectId: Long?) {
     var projectMenu by remember { mutableStateOf(false) }
     var dependsMenu by remember { mutableStateOf(false) }
     var newStep by remember { mutableStateOf("") }
+    val titleVoice = rememberVoiceInput { seg -> vm.edit { it.copy(title = VoiceText.append(it.title, seg, newLine = false).take(120)) } }
+    val notesVoice = rememberVoiceInput { seg -> vm.edit { it.copy(notes = VoiceText.append(it.notes, seg, newLine = true).take(2000)) } }
 
     ScreenScaffold(
         title = if (taskId > 0) "Tâche" else "Nouvelle tâche",
@@ -188,8 +194,10 @@ fun TaskDetailScreen(nav: NavController, taskId: Long, projectId: Long?) {
                 value = t.title,
                 onValueChange = { v -> vm.edit { it.copy(title = v.take(120)) } },
                 label = { Text("Intitulé") },
+                trailingIcon = { MicButton(titleVoice) },
                 modifier = Modifier.fillMaxWidth(),
             )
+            VoiceBanner(titleVoice)
             OutlinedTextField(
                 value = t.firstStep,
                 onValueChange = { v -> vm.edit { it.copy(firstStep = v.take(120)) } },
@@ -201,8 +209,10 @@ fun TaskDetailScreen(nav: NavController, taskId: Long, projectId: Long?) {
                 onValueChange = { v -> vm.edit { it.copy(notes = v.take(2000)) } },
                 label = { Text("Notes") },
                 minLines = 2,
+                trailingIcon = { MicButton(notesVoice) },
                 modifier = Modifier.fillMaxWidth(),
             )
+            VoiceBanner(notesVoice, hint = "Parle librement ; chaque pause ajoute une ligne aux notes.")
 
             SectionTitle("Quand")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

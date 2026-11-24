@@ -42,6 +42,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.neurocompass.app.core.BrainDump
+import com.neurocompass.app.core.VoiceText
+import com.neurocompass.app.ui.voice.MicButton
+import com.neurocompass.app.ui.voice.VoiceBanner
+import com.neurocompass.app.ui.voice.rememberVoiceInput
 import com.neurocompass.app.core.Eisenhower
 import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.NoteStatus
@@ -113,6 +117,8 @@ fun BrainDumpScreen(nav: NavController) {
     var sphere by rememberSaveable { mutableStateOf<Sphere?>(null) }
     var filter by rememberSaveable { mutableStateOf(NoteFilter.A_TRIER) }
     var selected by remember { mutableStateOf<BrainNote?>(null) }
+    // Dictée : chaque pause crée une nouvelle ligne, donc une nouvelle pensée.
+    val voice = rememberVoiceInput { segment -> text = VoiceText.append(text, segment, newLine = true).take(4000) }
 
     ScreenScaffold(title = "Vider ma tête", onBack = { nav.popBackStack() }, snackbar = snackbar) { padding ->
         val toSort = notes.count { it.status == NoteStatus.A_TRIER }
@@ -130,10 +136,12 @@ fun BrainDumpScreen(nav: NavController) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(4000) },
-                    placeholder = { Text("Appeler le plombier\nIdée pour le DAT-G…") },
+                    placeholder = { Text("Appeler le plombier\nIdée pour le DAT-G…\n(ou touche le micro pour dicter)") },
                     minLines = 4,
+                    trailingIcon = { MicButton(voice) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                VoiceBanner(voice, hint = "Parle librement : chaque pause devient une nouvelle pensée. Relis avant de déposer.")
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = sphere == null, onClick = { sphere = null }, label = { Text("Sans étiquette") })
                     Sphere.entries.forEach { s -> FilterChip(selected = sphere == s, onClick = { sphere = s }, label = { Text(s.label) }) }
@@ -449,6 +457,7 @@ fun QuickCaptureCard(title: String, hint: String) {
     var text by rememberSaveable { mutableStateOf("") }
     var confirmation by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.messages.collect { confirmation = it } }
+    val voice = rememberVoiceInput { segment -> text = VoiceText.append(text, segment, newLine = false).take(500); confirmation = null }
     AppCard {
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -458,10 +467,12 @@ fun QuickCaptureCard(title: String, hint: String) {
                 onValueChange = { text = it.take(500); confirmation = null },
                 placeholder = { Text("Une pensée à poser…") },
                 singleLine = true,
+                trailingIcon = { MicButton(voice) },
                 modifier = Modifier.weight(1f),
             )
             TextButton(enabled = text.isNotBlank(), onClick = { vm.capture(text, null) { text = "" } }) { Text("Déposer") }
         }
+        VoiceBanner(voice)
         confirmation?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
     }
 }

@@ -101,7 +101,8 @@ fun PrivacyScreen(nav: NavController) {
                     "Où sont mes données ?",
                     "Uniquement sur cet appareil, dans une base chiffrée (SQLCipher, clé protégée par l'Android Keystore). " +
                         "L'application ne demande pas l'accès à Internet : rien n'est envoyé à un serveur ni à un service d'IA. " +
-                        "Les données sont exclues des sauvegardes cloud et des transferts automatiques.",
+                        "Les données sont exclues des sauvegardes cloud et des transferts automatiques. " +
+                        "Le micro n'est utilisé que pendant une dictée que tu lances, et l'audio n'est jamais enregistré.",
                 )
             }
             item { SectionTitle("Autorisations") }
@@ -110,6 +111,7 @@ fun PrivacyScreen(nav: NavController) {
                     ConsentRow(ConsentType.BIEN_ETRE, p.wellbeingConsent) { scope.launch { repo.setConsent(ConsentType.BIEN_ETRE, it) } }
                     ConsentRow(ConsentType.TRACABILITE_DETAILLEE, p.detailedAuditConsent) { scope.launch { repo.setConsent(ConsentType.TRACABILITE_DETAILLEE, it) } }
                     ConsentRow(ConsentType.NOTIFICATIONS, p.notificationsEnabled) { toggleNotifications(it) }
+                    ConsentRow(ConsentType.VOIX_EN_LIGNE, p.voiceOnlineAllowed) { scope.launch { repo.setConsent(ConsentType.VOIX_EN_LIGNE, it) } }
                     ConsentRow(ConsentType.IA, false, enabled = false) {}
                 }
             }

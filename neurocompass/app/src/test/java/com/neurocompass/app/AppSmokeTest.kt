@@ -128,6 +128,15 @@ class AppSmokeTest {
         // Vide-tête : déposer puis transformer en tâche.
         click("Vider ma tête")
         waitFor("Pose ici tout ce qui t'occupe l'esprit", substring = true)
+        // Dictée : le micro est présent ; sans service vocal (Robolectric), un message clair s'affiche.
+        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        rule.onAllNodesWithContentDescription("Dicter")[0].performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText("J'écoute…").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodesWithText("Aucune reconnaissance vocale", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (rule.onAllNodesWithText("J'écoute…").fetchSemanticsNodes().isNotEmpty()) click("Annuler") else click("OK")
         rule.onAllNodes(hasSetTextAction())[0].performTextInput("Penser à appeler le plombier")
         click("Pro")
         click("Déposer")
@@ -156,6 +165,7 @@ class AppSmokeTest {
         // Gestion de tâches : ajout rapide, fiche détaillée.
         click("Tâches")
         waitFor("Ajouter une tâche…")
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Dicter").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasSetTextAction())[0].performTextInput("Préparer la réunion Citrix")
         rule.onAllNodesWithContentDescription("Ajouter")[0].performClick()
         click("Préparer la réunion Citrix")

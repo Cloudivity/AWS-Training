@@ -161,6 +161,11 @@ enum class ConsentType(val label: String, val purpose: String) {
         "Rappels",
         "Recevoir des rappels discrets, toujours suspendus pendant le repos, la pause et la concentration.",
     ),
+    VOIX_EN_LIGNE(
+        "Dictée en ligne",
+        "Si le téléphone n'a pas de reconnaissance vocale hors ligne, utiliser son service vocal (souvent Google), " +
+            "qui peut transmettre l'audio sur Internet. NeuroCompass n'envoie rien et ne garde jamais l'audio.",
+    ),
     IA(
         "Coach IA distant",
         "Envoyer des messages à un service d'IA externe. Non disponible dans cette version : le coach reste local.",

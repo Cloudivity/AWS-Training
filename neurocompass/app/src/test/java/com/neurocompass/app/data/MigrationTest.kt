@@ -98,4 +98,15 @@ class MigrationTest {
         db.query("SELECT COUNT(*) FROM supplement").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         db.close()
     }
+
+    @Test
+    fun migration4vers5() {
+        helper.createDatabase("migration-v4", 4).apply {
+            execSQL("INSERT INTO supplement (id, name, dose, note, times, days, active, remindersEnabled, createdAt) VALUES (1, 'Vitamine D', '', '', '480', '', 1, 1, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-v4", 5, true)
+        db.query("SELECT name FROM supplement WHERE id = 1").use { c -> c.moveToFirst(); assertEquals("Vitamine D", c.getString(0)) }
+        db.close()
+    }
 }

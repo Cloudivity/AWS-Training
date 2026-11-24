@@ -29,7 +29,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         Supplement::class,
         SupplementIntake::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // v2 : Pomodoro (2 nouvelles tables) et tâches enrichies (notes, importance, échéance, récurrence).
@@ -38,6 +38,8 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         AutoMigration(from = 2, to = 3),
         // v4 : compléments alimentaires, matrice d'Eisenhower, proposition de tri du vide-tête.
         AutoMigration(from = 3, to = 4),
+        // v5 : autorisation de la dictée en ligne.
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

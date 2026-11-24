@@ -164,6 +164,7 @@ class Repository(
                 ConsentType.TRACABILITE_DETAILLEE -> p.copy(detailedAuditConsent = granted)
                 ConsentType.NOTIFICATIONS -> p.copy(notificationsEnabled = granted)
                 ConsentType.IA -> p.copy(aiEnabled = granted)
+                ConsentType.VOIX_EN_LIGNE -> p.copy(voiceOnlineAllowed = granted)
             }
         }
         if (type == ConsentType.TRACABILITE_DETAILLEE && !granted) dao.clearAuditInputs()
@@ -288,7 +289,7 @@ class Repository(
         val project = projectId?.let { id -> dao.allProjects().firstOrNull { it.id == id } }
         return dao.insertTask(
             Task(
-                title = title.trim(),
+                title = title.trim().take(120),
                 plannedDay = plannedDay,
                 projectId = projectId,
                 isProfessional = project?.domain == com.neurocompass.app.core.ProjectDomain.PROFESSIONNEL,

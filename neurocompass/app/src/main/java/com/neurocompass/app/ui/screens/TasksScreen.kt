@@ -68,6 +68,10 @@ import com.neurocompass.app.core.Quadrant
 import com.neurocompass.app.core.Recurrence
 import com.neurocompass.app.core.TaskQueries
 import com.neurocompass.app.core.TaskStatus
+import com.neurocompass.app.core.VoiceText
+import com.neurocompass.app.ui.voice.MicButton
+import com.neurocompass.app.ui.voice.VoiceBanner
+import com.neurocompass.app.ui.voice.rememberVoiceInput
 import com.neurocompass.app.data.Project
 import com.neurocompass.app.data.Repository
 import com.neurocompass.app.data.ScheduleResult
@@ -105,6 +109,12 @@ class TasksViewModel(private val repo: Repository) : ViewModel() {
         if (title.isBlank()) return@launch
         repo.quickAddTask(title, day)
         messages.emit(TaskMessage("Tâche ajoutée."))
+    }
+
+    /** Plusieurs tâches d'un coup (utile après une dictée : « appeler X et réserver Y »). */
+    fun quickAddMany(titles: List<String>, day: Long?) = viewModelScope.launch {
+        titles.filter { it.isNotBlank() }.forEach { repo.quickAddTask(it, day) }
+        messages.emit(TaskMessage("${titles.size} tâches ajoutées."))
     }
 
     fun toggleDone(task: Task) = viewModelScope.launch {
@@ -232,6 +242,7 @@ private fun TaskListContent(nav: NavController, vm: TasksViewModel) {
     var sortMenu by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    val voice = rememberVoiceInput { segment -> newTitle = VoiceText.append(newTitle, segment, newLine = false).take(400) }
 
     val sections = TaskQueries.sections(tasks, view, vm.today, sort, projectFilter, query)
 
@@ -244,9 +255,10 @@ private fun TaskListContent(nav: NavController, vm: TasksViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = newTitle,
-                    onValueChange = { newTitle = it.take(120) },
+                    onValueChange = { newTitle = it.take(400) },
                     placeholder = { Text("Ajouter une tâche…") },
                     singleLine = true,
+                    trailingIcon = { MicButton(voice) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         vm.quickAdd(newTitle, newDay?.let { vm.today + it })
@@ -258,6 +270,13 @@ private fun TaskListContent(nav: NavController, vm: TasksViewModel) {
                     onClick = { vm.quickAdd(newTitle, newDay?.let { vm.today + it }); newTitle = "" },
                     enabled = newTitle.isNotBlank(),
                 ) { Icon(Icons.Filled.Add, contentDescription = "Ajouter") }
+            }
+            VoiceBanner(voice, hint = "Dis une ou plusieurs tâches, par exemple « appeler le plombier et réserver le restaurant ».")
+            val split = VoiceText.toTaskTitles(newTitle)
+            if (split.size > 1) {
+                TextButton(onClick = { vm.quickAddMany(split, newDay?.let { vm.today + it }); newTitle = "" }) {
+                    Text("Créer ${split.size} tâches séparées : ${split.joinToString(" · ")}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf<Pair<String, Int?>>("Aujourd'hui" to 0, "Demain" to 1, "Sans date" to null).forEach { (label, d) ->

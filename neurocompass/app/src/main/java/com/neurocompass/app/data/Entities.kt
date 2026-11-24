@@ -67,6 +67,9 @@ data class UserProfile(
     val lastRolloverDay: Long? = null,
     // --- Version 3 ---
     val lastBackupAt: Long? = null,
+    // --- Version 5 : dictée vocale ---
+    @ColumnInfo(defaultValue = "0")
+    val voiceOnlineAllowed: Boolean = false,
 )
 
 /** Check-in quotidien (§08) : toutes les mesures sont facultatives. */
