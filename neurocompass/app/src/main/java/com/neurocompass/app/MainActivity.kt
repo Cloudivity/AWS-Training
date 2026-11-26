@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
         ACTION_CAPTURE -> Routes.CAPTURE
         ACTION_FOCUS -> Routes.FOCUS
         ACTION_SUPPLEMENTS -> Routes.SUPPLEMENTS
+        ACTION_TASKS -> Routes.TASKS
+        ACTION_HELP -> Routes.PAUSE
         else -> null
     }
 
@@ -47,5 +49,7 @@ class MainActivity : ComponentActivity() {
         const val ACTION_CAPTURE = "com.neurocompass.app.action.CAPTURE"
         const val ACTION_FOCUS = "com.neurocompass.app.action.FOCUS"
         const val ACTION_SUPPLEMENTS = "com.neurocompass.app.action.SUPPLEMENTS"
+        const val ACTION_TASKS = "com.neurocompass.app.action.TASKS"
+        const val ACTION_HELP = "com.neurocompass.app.action.HELP"
     }
 }

@@ -5,4 +5,10 @@
     <string name="shortcut_capture_long">Déposer une pensée</string>
     <string name="shortcut_focus_short">Pomodoro</string>
     <string name="shortcut_focus_long">Ouvrir le minuteur Pomodoro</string>
+    <string name="widget_note_label">Vider ma tête</string>
+    <string name="widget_note_sub">Dicter une pensée</string>
+    <string name="widget_note_description">Dicter une pensée dans le vide-tête sans ouvrir l\'application.</string>
+    <string name="widget_task_label">Nouvelle tâche</string>
+    <string name="widget_task_sub">Dicter une tâche</string>
+    <string name="widget_task_description">Dicter une ou plusieurs tâches sans ouvrir l\'application.</string>
 </resources>

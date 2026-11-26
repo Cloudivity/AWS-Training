@@ -103,6 +103,13 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
   téléphone (souvent Google) n'est utilisé qu'avec un accord explicite, révocable dans Confidentialité. L'audio n'est
   jamais enregistré et l'application ne demande toujours pas l'accès à Internet.
 
+### Ajouts de la version 1.5
+- **Deux widgets d'écran d'accueil** : « Vider ma tête » et « Nouvelle tâche ». Un appui ouvre un petit panneau de
+  dictée par-dessus l'écran d'accueil (sans ouvrir l'application complète) qui écoute immédiatement. « Enregistrer »
+  dépose les pensées dans le vide-tête (une par pause) ou crée la ou les tâches (aujourd'hui par défaut, demain ou
+  sans date), affiche une confirmation puis se ferme. Le texte reste modifiable avant l'enregistrement, et le clavier
+  prend le relais si la dictée n'est pas disponible. Mêmes règles de confidentialité que la dictée de la 1.4.
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -143,6 +150,7 @@ app/src/main/java/com/neurocompass/app/
 │   └── SpacedRepetition.kt  révisions espacées
 ├── data/            Room + SQLCipher, entités du §10, dépôt, Pomodoro, gestion de clé Keystore, données initiales
 ├── notifications/   WorkManager (check-in, rendez-vous essentiels) et alarmes du Pomodoro
+├── widget/          widgets d'écran d'accueil (dictée vide-tête et tâches)
 └── ui/              Jetpack Compose : navigation, thème, écrans, dictée vocale (ui/voice)
 ```
 
@@ -174,6 +182,7 @@ Pour une version release signée, configurer une clé de signature (`signingConf
 - `TasksAndPomodoroTest`, `PomodoroControllerTest` : règles et machine à états du minuteur, vues et récurrence des tâches.
 - `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 → 1.3 → 1.4 sans perte de données.
 - `DictationTest` : écoute continue, silences, français hors ligne absent, annulation, mise en forme du texte dicté.
+- `VoiceWidgetTest` : appui sur chaque widget, dictée vers le vide-tête et vers les tâches depuis le panneau.
 - `EisenhowerAndSupplementsTest`, `SupplementControllerTest` : matrice, planning des prises, rappels, report de
   15 minutes, silence la nuit, confirmations.
 - `BrainDumpAndBackupTest`, `BackupRestoreTest` : vide-tête, chiffrement, sauvegarde puis restauration complète,

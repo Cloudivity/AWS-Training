@@ -54,6 +54,38 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".VoiceCaptureActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="com.neurocompass.app.capture"
+            android:theme="@style/Theme.NeuroCompass.Capture"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".widget.BrainDumpVoiceWidget"
+            android:exported="false"
+            android:label="@string/widget_note_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_voice_note_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TaskVoiceWidget"
+            android:exported="false"
+            android:label="@string/widget_task_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_voice_task_info" />
+        </receiver>
+
         <receiver
             android:name=".notifications.SupplementReceiver"
             android:exported="false">
