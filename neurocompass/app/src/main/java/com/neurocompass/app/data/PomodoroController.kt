@@ -16,6 +16,9 @@ interface PomodoroAlarmGateway {
     fun showRunning(phase: PomodoroPhase, endsAt: Long, taskTitle: String?)
     fun clearRunning()
     fun notifyFinished(title: String, text: String, silent: Boolean, vibrate: Boolean)
+
+    /** Nouvel état du minuteur (mise à jour du widget d'écran d'accueil). */
+    fun onStateChanged(state: PomodoroState, taskTitle: String?) {}
 }
 
 /**
@@ -36,7 +39,7 @@ class PomodoroController(
     suspend fun current(): PomodoroState = dao.getPomodoro() ?: PomodoroState()
 
     /** Modifie les réglages ; la phase en cours garde sa durée, les suivantes utilisent les nouvelles. */
-    suspend fun updateSettings(transform: (PomodoroState) -> PomodoroState) = mutex.withLock {
+    suspend fun updateSettings(transform: (PomodoroState) -> PomodoroState) = transition {
         val s = current()
         val t = Pomodoro.sanitize(transform(s))
         dao.upsertPomodoro(
@@ -53,28 +56,38 @@ class PomodoroController(
         )
     }
 
-    suspend fun selectTask(taskId: Long?) = mutex.withLock {
+    suspend fun selectTask(taskId: Long?) = transition {
         val s = current()
         dao.upsertPomodoro(s.copy(taskId = taskId))
         if (s.running && s.endsAt != null) alarms.showRunning(s.phase, s.endsAt, taskTitle(taskId))
     }
 
     /** Démarre la phase courante, ou reprend après une pause. */
-    suspend fun start() = mutex.withLock {
+    suspend fun start() = transition {
         val s = current()
         if (!s.running) begin(s)
     }
 
     /** Démarre une session de concentration pour une tâche (depuis une tâche, l'agenda, l'aide au démarrage). */
-    suspend fun startFocusFor(taskId: Long?) = mutex.withLock {
+    suspend fun startFocusFor(taskId: Long?) = transition {
         var s = current()
         if (s.running || s.pausedRemainingMs != null) s = interruptInternal(s)
         begin(s.copy(phase = PomodoroPhase.FOCUS, taskId = taskId ?: s.taskId))
     }
 
-    suspend fun pause() = mutex.withLock {
+    suspend fun pause() = transition { pauseInternal(current()) }
+
+    /** Bouton unique du widget : démarrer, mettre en pause ou reprendre. */
+    suspend fun toggle() = transition {
         val s = current()
-        if (!s.running || s.endsAt == null) return@withLock
+        if (s.running) pauseInternal(s) else begin(s)
+    }
+
+    /** Republie l'état (après une restauration ou une suppression des données). */
+    suspend fun refreshWidgets() = publish()
+
+    private suspend fun pauseInternal(s: PomodoroState) {
+        if (!s.running || s.endsAt == null) return
         dao.upsertPomodoro(s.copy(running = false, endsAt = null, pausedRemainingMs = (s.endsAt - clock.nowMillis()).coerceAtLeast(1_000)))
         alarms.cancel()
         alarms.clearRunning()
@@ -82,20 +95,20 @@ class PomodoroController(
     }
 
     /** Arrêt sans sanction : la session est enregistrée comme interrompue, le cycle est conservé. */
-    suspend fun stop() = mutex.withLock {
+    suspend fun stop() = transition {
         val s = interruptInternal(current())
         dao.upsertPomodoro(s.copy(phase = PomodoroPhase.FOCUS))
     }
 
     /** Passe à la phase suivante sans la démarrer. */
-    suspend fun skip() = mutex.withLock {
+    suspend fun skip() = transition {
         val s = interruptInternal(current())
         // Une session passée ne compte pas dans le cycle : on propose une pause courte.
         val next = if (s.phase == PomodoroPhase.FOCUS) PomodoroPhase.SHORT_BREAK else PomodoroPhase.FOCUS
         dao.upsertPomodoro(s.copy(phase = next, completedInCycle = if (s.phase == PomodoroPhase.LONG_BREAK) 0 else s.completedInCycle))
     }
 
-    suspend fun resetCycle() = mutex.withLock {
+    suspend fun resetCycle() = transition {
         dao.upsertPomodoro(current().copy(completedInCycle = 0))
     }
 
@@ -103,11 +116,11 @@ class PomodoroController(
      * Fin de phase (alarme ou écran). Idempotent : ne fait rien si la phase n'est pas terminée.
      * Retourne true si une transition a eu lieu.
      */
-    suspend fun onPhaseFinished(): Boolean = mutex.withLock {
+    suspend fun onPhaseFinished(): Boolean = transition {
         val s = current()
         val now = clock.nowMillis()
         val endsAt = s.endsAt
-        if (!s.running || endsAt == null || now < endsAt - 1_500) return@withLock false
+        if (!s.running || endsAt == null || now < endsAt - 1_500) return@transition false
 
         s.currentSessionId?.let { id ->
             dao.getFocusSession(id)?.let {
@@ -161,6 +174,8 @@ class PomodoroController(
         } else {
             alarms.schedule(s.endsAt)
             alarms.showRunning(s.phase, s.endsAt, taskTitle(s.taskId))
+            // Après un redémarrage, le chronomètre du widget doit être recalé.
+            publish()
         }
     }
 
@@ -231,4 +246,16 @@ class PomodoroController(
     }
 
     private suspend fun taskTitle(taskId: Long?): String? = taskId?.let { dao.getTask(it)?.title }
+
+    /** Toute transition se fait sous verrou, puis l'état est publié (widget). */
+    private suspend fun <T> transition(block: suspend () -> T): T = mutex.withLock {
+        val result = block()
+        publish()
+        result
+    }
+
+    private suspend fun publish() {
+        val s = current()
+        alarms.onStateChanged(s, taskTitle(s.taskId))
+    }
 }

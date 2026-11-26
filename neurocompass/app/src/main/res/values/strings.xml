@@ -10,5 +10,12 @@
     <string name="widget_note_description">Dicter une pensée dans le vide-tête sans ouvrir l\'application.</string>
     <string name="widget_task_label">Nouvelle tâche</string>
     <string name="widget_task_sub">Dicter une tâche</string>
+    <string name="widget_pomodoro_label">Pomodoro</string>
+    <string name="widget_pomodoro_description">Démarrer, mettre en pause ou arrêter le minuteur Pomodoro depuis l\'écran d\'accueil.</string>
+    <string name="widget_pomodoro_ready">Prêt · concentration</string>
+    <string name="widget_pomodoro_time">25:00</string>
+    <string name="widget_pomodoro_free">Session libre</string>
+    <string name="widget_pomodoro_start">▶ Démarrer</string>
+    <string name="widget_pomodoro_stop">■ Arrêter</string>
     <string name="widget_task_description">Dicter une ou plusieurs tâches sans ouvrir l\'application.</string>
 </resources>

@@ -17,7 +17,10 @@ import com.neurocompass.app.MainActivity
 import com.neurocompass.app.NeuroCompassApp
 import com.neurocompass.app.R
 import com.neurocompass.app.core.PomodoroPhase
+import com.neurocompass.app.data.ErrorLog
 import com.neurocompass.app.data.PomodoroAlarmGateway
+import com.neurocompass.app.data.PomodoroState
+import com.neurocompass.app.widget.PomodoroWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,6 +94,11 @@ class AndroidPomodoroAlarms(private val context: Context) : PomodoroAlarmGateway
 
     override fun clearRunning() {
         NotificationManagerCompat.from(context).cancel(ID_RUNNING)
+    }
+
+    override fun onStateChanged(state: PomodoroState, taskTitle: String?) {
+        runCatching { PomodoroWidget.updateAll(context, state, taskTitle) }
+            .onFailure { ErrorLog.record(context, "WIDGET POMODORO", it) }
     }
 
     override fun notifyFinished(title: String, text: String, silent: Boolean, vibrate: Boolean) {
@@ -167,6 +175,7 @@ class PomodoroReceiver : BroadcastReceiver() {
                     ACTION_FINISH -> controller.onPhaseFinished()
                     ACTION_PAUSE -> controller.pause()
                     ACTION_STOP -> controller.stop()
+                    ACTION_TOGGLE -> controller.toggle()
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> controller.reconcile()
                 }
             } finally {
@@ -179,6 +188,7 @@ class PomodoroReceiver : BroadcastReceiver() {
         const val ACTION_FINISH = "com.neurocompass.app.pomodoro.FINISH"
         const val ACTION_PAUSE = "com.neurocompass.app.pomodoro.PAUSE"
         const val ACTION_STOP = "com.neurocompass.app.pomodoro.STOP"
+        const val ACTION_TOGGLE = "com.neurocompass.app.pomodoro.TOGGLE"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }

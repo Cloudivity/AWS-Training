@@ -69,4 +69,38 @@ object Pomodoro {
         val total = (ms + 999) / 1000
         return "%d:%02d".format(total / 60, total % 60)
     }
+
+    /** Contenu du widget d'écran d'accueil (texte uniquement, testable). */
+    data class WidgetModel(
+        val headline: String,
+        val time: String,
+        val running: Boolean,
+        val paused: Boolean,
+        val primaryLabel: String,
+        val showStop: Boolean,
+        val remainingMs: Long,
+    )
+
+    fun widgetModel(s: PomodoroState, now: Long): WidgetModel {
+        val remaining = remainingMillis(s, now)
+        val paused = !s.running && s.pausedRemainingMs != null
+        val cycle = if (s.phase == PomodoroPhase.FOCUS) " · ${(s.completedInCycle % s.sessionsBeforeLongBreak) + 1}/${s.sessionsBeforeLongBreak}" else ""
+        return WidgetModel(
+            headline = when {
+                s.running -> s.phase.label + cycle
+                paused -> "${s.phase.label} en pause"
+                else -> "Prêt · ${s.phase.label.lowercase()}$cycle"
+            },
+            time = format(remaining),
+            running = s.running,
+            paused = paused,
+            primaryLabel = when {
+                s.running -> "⏸ Pause"
+                paused -> "▶ Reprendre"
+                else -> "▶ Démarrer"
+            },
+            showStop = s.running || paused,
+            remainingMs = remaining,
+        )
+    }
 }

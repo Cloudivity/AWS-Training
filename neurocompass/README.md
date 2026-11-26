@@ -110,6 +110,13 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
   sans date), affiche une confirmation puis se ferme. Le texte reste modifiable avant l'enregistrement, et le clavier
   prend le relais si la dictée n'est pas disponible. Mêmes règles de confidentialité que la dictée de la 1.4.
 
+### Ajouts de la version 1.6
+- **Widget Pomodoro** (3 × 2, redimensionnable) : phase en cours et position dans le cycle, compte à rebours qui
+  défile sur l'écran d'accueil sans réveiller l'application (chronomètre système), tâche liée, boutons
+  « Démarrer / Pause / Reprendre » et « Arrêter ». Couleur selon l'état (prêt, concentration, pause). Un appui
+  ailleurs sur le widget ouvre l'onglet Focus. Le widget se met à jour à chaque changement d'état, y compris
+  depuis la notification, à la fin d'une phase et après un redémarrage du téléphone.
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -150,7 +157,7 @@ app/src/main/java/com/neurocompass/app/
 │   └── SpacedRepetition.kt  révisions espacées
 ├── data/            Room + SQLCipher, entités du §10, dépôt, Pomodoro, gestion de clé Keystore, données initiales
 ├── notifications/   WorkManager (check-in, rendez-vous essentiels) et alarmes du Pomodoro
-├── widget/          widgets d'écran d'accueil (dictée vide-tête et tâches)
+├── widget/          widgets d'écran d'accueil (dictée vide-tête et tâches, Pomodoro)
 └── ui/              Jetpack Compose : navigation, thème, écrans, dictée vocale (ui/voice)
 ```
 
@@ -183,6 +190,7 @@ Pour une version release signée, configurer une clé de signature (`signingConf
 - `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 → 1.3 → 1.4 sans perte de données.
 - `DictationTest` : écoute continue, silences, français hors ligne absent, annulation, mise en forme du texte dicté.
 - `VoiceWidgetTest` : appui sur chaque widget, dictée vers le vide-tête et vers les tâches depuis le panneau.
+- `PomodoroWidgetTest` : affichage selon l'état, boutons du widget qui pilotent réellement le minuteur.
 - `EisenhowerAndSupplementsTest`, `SupplementControllerTest` : matrice, planning des prises, rappels, report de
   15 minutes, silence la nuit, confirmations.
 - `BrainDumpAndBackupTest`, `BackupRestoreTest` : vide-tête, chiffrement, sauvegarde puis restauration complète,

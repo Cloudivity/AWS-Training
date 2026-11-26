@@ -32,6 +32,8 @@ private class RecordingAlarms : PomodoroAlarmGateway {
     override fun showRunning(phase: PomodoroPhase, endsAt: Long, taskTitle: String?) = Unit
     override fun clearRunning() = Unit
     override fun notifyFinished(title: String, text: String, silent: Boolean, vibrate: Boolean) { finished += title }
+    val published = mutableListOf<PomodoroState>()
+    override fun onStateChanged(state: PomodoroState, taskTitle: String?) { published += state }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -151,5 +153,22 @@ class PomodoroControllerTest {
         assertEquals(1, s.shortBreakMinutes)
         assertEquals(endsAt, s.endsAt)
         assertNotNull(s.currentSessionId)
+    }
+
+    @Test
+    fun boutonUniqueDuWidgetEtPublicationDeLEtat() = runBlocking {
+        c.toggle()
+        assertTrue(c.current().running)
+        assertTrue("le widget reçoit l'état lancé", alarms.published.last().running)
+        minutes(5)
+        c.toggle()
+        assertEquals(20 * 60_000L, c.current().pausedRemainingMs)
+        assertEquals(20 * 60_000L, alarms.published.last().pausedRemainingMs)
+        c.toggle()
+        assertTrue(c.current().running)
+        assertEquals("même session reprise", 1, db.dao().allFocusSessions().size)
+        minutes(20)
+        c.onPhaseFinished()
+        assertEquals(PomodoroPhase.SHORT_BREAK, alarms.published.last().phase)
     }
 }

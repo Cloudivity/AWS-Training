@@ -87,6 +87,18 @@
         </receiver>
 
         <receiver
+            android:name=".widget.PomodoroWidget"
+            android:exported="false"
+            android:label="@string/widget_pomodoro_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pomodoro_info" />
+        </receiver>
+
+        <receiver
             android:name=".notifications.SupplementReceiver"
             android:exported="false">
             <intent-filter>

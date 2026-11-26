@@ -873,6 +873,7 @@ class Repository(
         val profile = profileNow()
         reminders.rescheduleDaily(profile)
         supplements.reschedule()
+        pomodoro.refreshWidgets()
         dao.allBlocks().filter { it.isEssential && it.epochDay >= today && !it.done }.forEach { reminders.scheduleEssential(it) }
     }
 
@@ -883,6 +884,7 @@ class Repository(
         supplementsCancel()
         withContext(Dispatchers.IO) { db.clearAllTables() }
         ensureSeeded()
+        pomodoro.refreshWidgets()
     }
 
     private suspend fun supplementsCancel() {
