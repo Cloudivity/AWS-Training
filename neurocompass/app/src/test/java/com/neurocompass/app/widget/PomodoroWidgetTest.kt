@@ -100,3 +100,89 @@ class PomodoroWidgetTest {
         waitFor { runBlocking { repo.pomodoro.current().let { !it.running && it.pausedRemainingMs == null } } }
     }
 }
+
+class PomodoroMiniModelTest {
+    @Test
+    fun `icone ronde - 25 au repos, compte a rebours en cours`() {
+        val idle = Pomodoro.miniWidgetModel(PomodoroState(), now = 0)
+        assertEquals("25", idle.label)
+        assertEquals("min", idle.caption)
+        assertFalse(idle.running)
+        assertTrue(idle.description.contains("25 minutes"))
+
+        assertEquals("15", Pomodoro.miniWidgetModel(PomodoroState(focusMinutes = 15), now = 0).label)
+
+        val running = Pomodoro.miniWidgetModel(PomodoroState(running = true, endsAt = 754_000), now = 0)
+        assertTrue(running.running)
+        assertEquals("12:34", running.label)
+        assertEquals("focus", running.caption)
+
+        val paused = Pomodoro.miniWidgetModel(PomodoroState(pausedRemainingMs = 300_000), now = 0)
+        assertTrue(paused.paused)
+        assertEquals("5:00", paused.label)
+        assertEquals("en pause", paused.caption)
+
+        val breakIdle = Pomodoro.miniWidgetModel(PomodoroState(phase = PomodoroPhase.SHORT_BREAK), now = 0)
+        assertEquals("5", breakIdle.label)
+        assertEquals("pause", breakIdle.caption)
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], application = TestApp::class)
+class PomodoroMiniWidgetTest {
+
+    private val app: TestApp get() = ApplicationProvider.getApplicationContext()
+    private val repo get() = app.container.repository
+
+    private fun inflate(state: PomodoroState): View = PomodoroMiniWidget.render(app, state).apply(app, FrameLayout(app))
+
+    @Test
+    fun iconeRondeAffichage() {
+        val idle = inflate(PomodoroState())
+        assertEquals("25", idle.findViewById<TextView>(R.id.mini_label).text.toString())
+        assertEquals(View.GONE, idle.findViewById<View>(R.id.mini_chrono).visibility)
+        assertTrue(idle.findViewById<View>(R.id.mini_root).contentDescription.contains("25 minutes"))
+
+        val running = inflate(PomodoroState(running = true, endsAt = System.currentTimeMillis() + 120_000))
+        assertEquals(View.VISIBLE, running.findViewById<View>(R.id.mini_chrono).visibility)
+        assertEquals(View.GONE, running.findViewById<View>(R.id.mini_label).visibility)
+        assertEquals("focus", running.findViewById<TextView>(R.id.mini_caption).text.toString())
+    }
+
+    @Test
+    fun unAppuiDemarrePuisMetEnPause() {
+        inflate(runBlocking { repo.pomodoro.current() }).findViewById<View>(R.id.mini_root).performClick()
+        val sent = shadowOf(app).broadcastIntents.last()
+        assertEquals(PomodoroReceiver.ACTION_TOGGLE, sent.action)
+        PomodoroReceiver().onReceive(app, sent)
+        waitFor { runBlocking { repo.pomodoro.current().running } }
+        assertEquals("session de 25 min", 25, runBlocking { repo.pomodoro.current() }.focusMinutes)
+
+        inflate(runBlocking { repo.pomodoro.current() }).findViewById<View>(R.id.mini_root).performClick()
+        PomodoroReceiver().onReceive(app, shadowOf(app).broadcastIntents.last())
+        waitFor { runBlocking { repo.pomodoro.current().pausedRemainingMs != null } }
+    }
+
+    @Test
+    fun lesDeuxTypesDeWidgetsSontMisAJourEnsemble() {
+        val manager = shadowOf(android.appwidget.AppWidgetManager.getInstance(app))
+        val big = manager.createWidget(PomodoroWidget::class.java, R.layout.widget_pomodoro)
+        val mini = manager.createWidget(PomodoroMiniWidget::class.java, R.layout.widget_pomodoro_mini)
+        // Laisser se terminer la mise à jour initiale (asynchrone) lancée par l'ajout des widgets.
+        Thread.sleep(300)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        PomodoroWidget.updateAll(app, PomodoroState(focusMinutes = 30), null)
+        assertEquals("30", manager.getViewFor(mini).findViewById<TextView>(R.id.mini_label).text.toString())
+        assertEquals("30:00", manager.getViewFor(big).findViewById<TextView>(R.id.pomo_time).text.toString())
+    }
+
+    private fun waitFor(condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < end) { "Condition non atteinte" }
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(20)
+        }
+    }
+}

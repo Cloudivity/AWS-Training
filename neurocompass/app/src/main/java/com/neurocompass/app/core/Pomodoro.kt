@@ -103,4 +103,50 @@ object Pomodoro {
             remainingMs = remaining,
         )
     }
+
+    /** Contenu de l'icône ronde 1×1. */
+    data class MiniModel(
+        val label: String,
+        val caption: String,
+        val running: Boolean,
+        val paused: Boolean,
+        val isBreak: Boolean,
+        val remainingMs: Long,
+        val description: String,
+    )
+
+    fun miniWidgetModel(s: PomodoroState, now: Long): MiniModel {
+        val remaining = remainingMillis(s, now)
+        val paused = !s.running && s.pausedRemainingMs != null
+        val minutes = durationMinutes(s.phase, s)
+        return when {
+            s.running -> MiniModel(
+                label = format(remaining),
+                caption = if (s.phase.isBreak) "pause" else "focus",
+                running = true,
+                paused = false,
+                isBreak = s.phase.isBreak,
+                remainingMs = remaining,
+                description = "${s.phase.label} en cours, ${format(remaining)} restantes. Toucher pour mettre en pause.",
+            )
+            paused -> MiniModel(
+                label = format(remaining),
+                caption = "en pause",
+                running = false,
+                paused = true,
+                isBreak = s.phase.isBreak,
+                remainingMs = remaining,
+                description = "${s.phase.label} en pause. Toucher pour reprendre.",
+            )
+            else -> MiniModel(
+                label = minutes.toString(),
+                caption = if (s.phase.isBreak) "pause" else "min",
+                running = false,
+                paused = false,
+                isBreak = s.phase.isBreak,
+                remainingMs = remaining,
+                description = "Pomodoro : démarrer ${if (s.phase.isBreak) "une ${s.phase.label.lowercase()}" else "une session"} de $minutes minutes.",
+            )
+        }
+    }
 }

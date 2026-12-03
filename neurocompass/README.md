@@ -117,6 +117,13 @@ développé d'après le *Cahier des charges fonctionnel et technique v1.0* (18 n
   ailleurs sur le widget ouvre l'onglet Focus. Le widget se met à jour à chaque changement d'état, y compris
   depuis la notification, à la fin d'une phase et après un redémarrage du téléphone.
 
+### Ajouts de la version 1.7
+- **Deuxième widget Pomodoro : icône ronde 1 × 1** affichant la durée de concentration (« 25 » par défaut, ou la
+  durée réglée dans Focus). Un appui lance la session ; pendant la session, le cercle affiche le compte à rebours
+  (bleu nuit pour la concentration, violet pour une pause) et un nouvel appui met en pause ou reprend. Le grand
+  widget de la 1.6 reste disponible ; les deux se mettent à jour ensemble.
+- Récepteurs du minuteur et des compléments plus robustes (erreurs consignées dans le journal, jamais de plantage).
+
 ### Moteur adaptatif (§06)
 Déterministe, versionné (`AdaptiveEngine.VERSION`) et testé. Règles implémentées : **RA-01** (fatigue ≥ 8 ou mauvaise
 nuit → Préservation), **RA-02** (tâche reportée ≥ 2 fois → version réduite), **RA-03** (jamais après l'heure du coucher,
@@ -190,7 +197,8 @@ Pour une version release signée, configurer une clé de signature (`signingConf
 - `MigrationTest` : mises à jour 1.0 → 1.1 → 1.2 → 1.3 → 1.4 sans perte de données.
 - `DictationTest` : écoute continue, silences, français hors ligne absent, annulation, mise en forme du texte dicté.
 - `VoiceWidgetTest` : appui sur chaque widget, dictée vers le vide-tête et vers les tâches depuis le panneau.
-- `PomodoroWidgetTest` : affichage selon l'état, boutons du widget qui pilotent réellement le minuteur.
+- `PomodoroWidgetTest` : affichage des deux widgets Pomodoro selon l'état, boutons et icône ronde qui pilotent
+  réellement le minuteur, mise à jour simultanée des deux types de widgets.
 - `EisenhowerAndSupplementsTest`, `SupplementControllerTest` : matrice, planning des prises, rappels, report de
   15 minutes, silence la nuit, confirmations.
 - `BrainDumpAndBackupTest`, `BackupRestoreTest` : vide-tête, chiffrement, sauvegarde puis restauration complète,

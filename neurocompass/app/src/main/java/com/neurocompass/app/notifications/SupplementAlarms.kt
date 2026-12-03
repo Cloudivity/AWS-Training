@@ -124,7 +124,8 @@ class SupplementReceiver : BroadcastReceiver() {
         } else {
             null
         }
-        val result = goAsync()
+        // goAsync() est null si onReceive est appelé hors d'une diffusion système (tests).
+        val result: PendingResult? = goAsync()
         scope.launch {
             try {
                 when (intent.action) {
@@ -138,7 +139,7 @@ class SupplementReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 ErrorLog.record(context, "RAPPEL COMPLÉMENT", e)
             } finally {
-                result.finish()
+                runCatching { result?.finish() }
             }
         }
     }

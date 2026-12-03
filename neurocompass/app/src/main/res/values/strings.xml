@@ -17,5 +17,10 @@
     <string name="widget_pomodoro_free">Session libre</string>
     <string name="widget_pomodoro_start">▶ Démarrer</string>
     <string name="widget_pomodoro_stop">■ Arrêter</string>
+    <string name="widget_pomodoro_mini_name">Pomodoro (icône)</string>
+    <string name="widget_pomodoro_mini_description">Icône ronde : un appui lance une session de concentration, un autre la met en pause.</string>
+    <string name="widget_pomodoro_mini_label">25</string>
+    <string name="widget_pomodoro_mini_caption">min</string>
+    <string name="widget_pomodoro_mini_cd">Pomodoro : démarrer une session de concentration</string>
     <string name="widget_task_description">Dicter une ou plusieurs tâches sans ouvrir l\'application.</string>
 </resources>

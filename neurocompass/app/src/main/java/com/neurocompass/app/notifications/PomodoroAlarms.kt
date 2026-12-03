@@ -168,7 +168,8 @@ class PomodoroReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? NeuroCompassApp ?: return
         val controller = app.container.repository.pomodoro
-        val result = goAsync()
+        // goAsync() est null si onReceive est appelé hors d'une diffusion système (tests).
+        val result: PendingResult? = goAsync()
         scope.launch {
             try {
                 when (intent.action) {
@@ -178,8 +179,10 @@ class PomodoroReceiver : BroadcastReceiver() {
                     ACTION_TOGGLE -> controller.toggle()
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> controller.reconcile()
                 }
+            } catch (e: Throwable) {
+                runCatching { ErrorLog.record(context, "POMODORO", e) }
             } finally {
-                result.finish()
+                runCatching { result?.finish() }
             }
         }
     }

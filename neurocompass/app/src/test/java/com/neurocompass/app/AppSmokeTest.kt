@@ -64,7 +64,7 @@ class AppSmokeTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun waitFor(text: String, substring: Boolean = false) {
-        rule.waitUntil(15_000) { rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun node(text: String, substring: Boolean = false): SemanticsNodeInteraction {

@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.neurocompass.app.MainActivity
@@ -37,10 +38,11 @@ class PomodoroWidget : AppWidgetProvider() {
                 val state = repo.pomodoro.current()
                 val title = state.taskId?.let { repo.getTask(it)?.title }
                 appWidgetManager.updateAppWidget(appWidgetIds, render(context, state, title))
-            } catch (e: Exception) {
-                ErrorLog.record(context, "WIDGET POMODORO", e)
+            } catch (e: Throwable) {
+                // Un widget ne doit jamais faire planter l'application.
+                runCatching { ErrorLog.record(context, "WIDGET POMODORO", e) }
             } finally {
-                result.finish()
+                runCatching { result.finish() }
             }
         }
     }
@@ -48,11 +50,13 @@ class PomodoroWidget : AppWidgetProvider() {
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-        /** Met à jour tous les widgets Pomodoro posés sur l'écran d'accueil. */
+        /** Met à jour tous les widgets Pomodoro posés sur l'écran d'accueil (grand et icône ronde). */
         fun updateAll(context: Context, state: PomodoroState, taskTitle: String?) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, PomodoroWidget::class.java))
             if (ids.isNotEmpty()) manager.updateAppWidget(ids, render(context, state, taskTitle))
+            val miniIds = manager.getAppWidgetIds(ComponentName(context, PomodoroMiniWidget::class.java))
+            if (miniIds.isNotEmpty()) manager.updateAppWidget(miniIds, PomodoroMiniWidget.render(context, state))
         }
 
         fun render(
@@ -105,12 +109,74 @@ class PomodoroWidget : AppWidgetProvider() {
             }
         }
 
-        private fun broadcast(context: Context, action: String, requestCode: Int): PendingIntent =
+        internal fun broadcast(context: Context, action: String, requestCode: Int): PendingIntent =
             PendingIntent.getBroadcast(
                 context,
                 requestCode,
                 Intent(context, PomodoroReceiver::class.java).setAction(action),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+    }
+}
+
+/**
+ * Icône ronde 1×1 : affiche la durée de concentration (25 par défaut). Un appui démarre la
+ * session, un autre la met en pause ou la reprend ; pendant la session, le cercle affiche
+ * le compte à rebours.
+ */
+class PomodoroMiniWidget : AppWidgetProvider() {
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val app = context.applicationContext as? NeuroCompassApp ?: return
+        val result = goAsync()
+        scope.launch {
+            try {
+                appWidgetManager.updateAppWidget(appWidgetIds, render(context, app.container.repository.pomodoro.current()))
+            } catch (e: Throwable) {
+                // Un widget ne doit jamais faire planter l'application.
+                runCatching { ErrorLog.record(context, "WIDGET POMODORO", e) }
+            } finally {
+                runCatching { result.finish() }
+            }
+        }
+    }
+
+    companion object {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        fun render(
+            context: Context,
+            state: PomodoroState,
+            nowMillis: Long = System.currentTimeMillis(),
+            elapsedRealtime: Long = SystemClock.elapsedRealtime(),
+        ): RemoteViews {
+            val m = Pomodoro.miniWidgetModel(state, nowMillis)
+            return RemoteViews(context.packageName, R.layout.widget_pomodoro_mini).apply {
+                setImageViewResource(
+                    R.id.mini_circle,
+                    when {
+                        !m.running && !m.paused -> R.drawable.widget_circle_idle
+                        m.isBreak -> R.drawable.widget_circle_break
+                        else -> R.drawable.widget_circle_focus
+                    },
+                )
+                if (m.running) {
+                    setChronometer(R.id.mini_chrono, elapsedRealtime + m.remainingMs, null, true)
+                    setChronometerCountDown(R.id.mini_chrono, true)
+                    setViewVisibility(R.id.mini_chrono, View.VISIBLE)
+                    setViewVisibility(R.id.mini_label, View.GONE)
+                } else {
+                    setChronometer(R.id.mini_chrono, elapsedRealtime, null, false)
+                    setViewVisibility(R.id.mini_chrono, View.GONE)
+                    setViewVisibility(R.id.mini_label, View.VISIBLE)
+                    setTextViewText(R.id.mini_label, m.label)
+                    // Une durée « 25 » s'affiche en grand ; un temps restant « 12:34 » plus petit.
+                    setTextViewTextSize(R.id.mini_label, TypedValue.COMPLEX_UNIT_SP, if (m.paused) 14f else 22f)
+                }
+                setTextViewText(R.id.mini_caption, m.caption)
+                setContentDescription(R.id.mini_root, m.description)
+                setOnClickPendingIntent(R.id.mini_root, PomodoroWidget.broadcast(context, PomodoroReceiver.ACTION_TOGGLE, 313))
+            }
+        }
     }
 }
