@@ -1,4 +1,4 @@
-# MY COPILOT — application Android (1.1)
+# MY COPILOT — application Android (1.2)
 
 Implémentation Android du *Cahier des spécifications fonctionnelles MY COPILOT v1.1* (périmètre V1, §26) :
 Android 12+ (cible Pixel 8a), interface en français, données locales, sans compte ni publicité.
@@ -123,6 +123,45 @@ horaires** (« de 9 h à 12 h ») : une fois par plage à un moment variable, ou
 journée facultatif ; et son **affichage** : bannière au-dessus des applications, bannière **et** notification, ou
 notification seule (avec « Plus tard » et « STOP »). L'écran d'édition montre les cinq prochains passages.
 
+## Démarrer malgré le manque d'envie et le brouillard
+
+Fonctions pensées pour l'anhédonie, la procrastination et le brouillard cérébral. Elles ne remplacent pas un suivi
+médical : elles aident à commencer, sans culpabiliser. Elles fonctionnent sans connexion et n'envoient rien hors du
+téléphone.
+
+* **Prévu / vécu** : avant une activité, un pari en un geste (plaisir et effort attendus, de 0 à 10, facultatif).
+  Quelques minutes après la durée prévue, une notification « Comment c'était ? » demande ce que vous avez vécu,
+  une seule fois et jamais pendant les heures silencieuses. La note s'affiche aussi sur Aujourd'hui, et dans le bilan
+  du minuteur quand le pari portait sur une tâche. L'écran *Prévu / vécu* montre l'écart (« vous prévoyez en moyenne
+  2,6/10 de plaisir et vous vivez 5,7/10 ») et le détail activité par activité. Le but : se fier aux chiffres plutôt
+  qu'à l'envie du moment.
+* **Menu d'activités** : 37 petites activités de départ (bouger, dehors, contact, sens, créer, curiosité, prendre
+  soin de soi, accomplir), toutes modifiables, avec des filtres par énergie (préremplie depuis le check-in du jour),
+  durée et envie. « Proposez-moi quelque chose » tire au sort une activité : celles qui vous ont fait du bien
+  reviennent plus souvent, celles jamais essayées ont leur chance. « Pas ça » en propose une autre, sans justification.
+* **Démarreur** (icône minuteur à côté des tâches d'Aujourd'hui, tuile *Démarreur* des Espaces) : « Qu'est-ce qui bloque ? » (flou, trop gros,
+  ennuyeux, peur de mal faire, pas d'énergie, aucune envie, je ne sais pas). À chaque blocage correspondent des remèdes :
+  premier geste, découper, associer un plaisir, défi chrono, version brouillon (« moche d'abord »), juste 2 ou 5 minutes,
+  pari prévu / vécu. Puis le
+  contrat « Je fais juste N minutes. J'ai le droit d'arrêter ensuite. » lance le minuteur. L'application retient les
+  remèdes qui vous aident vraiment (« a aidé 3 fois sur 4 »). **Après trois reports**, plus de relance : la tâche
+  propose de *la découper*, *lui donner un créneau précis*, *la confier à quelqu'un* ou *la lâcher, sans culpabilité*.
+* **Lancement en un geste** : sur la fiche d'une tâche, « Pour commencer en un geste » regroupe ce qu'il faut ouvrir :
+  un lien, un fichier, une application, un numéro de téléphone. Le bouton ▶ « Commencer » (fiche, Aujourd'hui) passe
+  la tâche en cours, lance le minuteur et ouvre le premier élément. Les autres restent à un geste pendant le minuteur.
+* **Mode brouillard** (« Une chose à la fois » : bouton d'Aujourd'hui, tuile, raccourci de l'icône) : l'application
+  choisit pour vous et affiche une seule chose à la fois. D'abord la tâche reprise, puis les priorités et les échéances,
+  avec un premier geste et 2 à 5 minutes. Quand l'énergie est basse, une recharge courte passe en premier. « Pas ça »
+  passe à la suivante. Lecture à voix haute sur demande, coupée en mode professionnel confidentiel. Quand le check-in
+  indique une concentration basse (3/10 ou moins), Aujourd'hui le propose : pour une fois, ou **toute la journée**
+  (l'application s'ouvre alors directement sur ce mode).
+* **Où en étais-je ?** : à la fin d'une session de minuteur, une ligne « Où en êtes-vous ? (prochaine étape) », à la voix
+  ou au clavier. Elle s'affiche sur Aujourd'hui (« Où en étiez-vous ? » avec ▶ pour reprendre), sur la fiche de la
+  tâche et en tête du mode brouillard.
+
+Réglages : Paramètres › *Brouillard et motivation* (mode brouillard toute la journée, suggestion automatique, lecture à
+voix haute, demander « Comment c'était ? »).
+
 ## Sauvegarde chiffrée et changement de téléphone
 
 Paramètres › Mes données › **Sauvegarde chiffrée et restauration** :
@@ -162,7 +201,8 @@ local et testé.
 
 | Espace | Contenu (exigences) |
 |---|---|
-| Aujourd'hui | Contexte du jour, mode minimum, état du jour et mode d'accompagnement, priorités, proposition de plan, « Je suis bloqué », relances, clôture (DASH-01…06, EXEC-01/06, NC-03) |
+| Aujourd'hui | Contexte du jour, mode minimum, état du jour et mode d'accompagnement, priorités, proposition de plan, démarreur, « Commencer », « Où en étiez-vous ? », relances, clôture (DASH-01…06, EXEC-01/06, NC-03) |
+| Démarrer | Démarreur (blocage → remède → contrat de N minutes, décision après 3 reports), mode brouillard, menu d'activités, prévu / vécu, kit de lancement |
 | Boîte de réception | Capture texte/dictée/partage Android/widget, classement assisté, recherche (TASK-01/02/10, UX-02) |
 | Vide-tête | Dictée continue sans fenêtre ou saisie libre, découpage automatique, tri guidé un élément à la fois, priorités du jour, moment soucis |
 | Assistant | Demande en langage naturel analysée **sur l'appareil**, propositions modifiables et annulables (VOICE-01…10, AI-01/03/04/05) |
@@ -189,14 +229,19 @@ local et testé.
 * `data/backup/` : format de sauvegarde chiffré, restauration transactionnelle, sauvegarde hebdomadaire.
 * `voice/` : dictée continue (règles testables indépendamment d'Android).
 * `calendar/` : lecture des agendas du téléphone (CalendarContract).
+* `domain/Activation.kt` : écart prévu / vécu, tirage pondéré du menu, remèdes du démarreur, ordre du mode brouillard.
+* `data/Activation.kt` : démarrage d'une tâche (statut, minuteur, kit), paris et notations, ouverture des liens, fichiers, applications et numéros.
 
 ## Tests
 
-`./gradlew testDebugUnitTest` (96 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
+`./gradlew testDebugUnitTest` (112 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
 sur la vraie base), dictée continue (règles, et parcours écran avec reconnaissance simulée), planification des messages
-flottants, migration de la base v1 → v2, sauvegarde (chiffrement, falsification, restauration complète, sauvegarde
+flottants, migrations de la base v1 → v2 → v3, contenu de départ créé une seule fois, sauvegarde (chiffrement, falsification, restauration complète, sauvegarde
 ancienne, rotation automatique), moment soucis et invitation du soir, agendas du téléphone (fournisseur simulé),
 planification, Pomodoro, coffre d'identifiants et domaines, scripts de remplissage, ouverture des vidéos, tablette,
-image dans l'image, tuile, et un test Robolectric qui ouvre chacun des écrans avec des données.
+image dans l'image, tuile, prévu / vécu, menu, démarreur et mode brouillard (règles, et parcours écran : découper
+puis démarrer 5 minutes et ouvrir le kit, lâcher une tâche reportée trois fois, mode brouillard à l'ouverture, pari
+puis notation depuis la notification, point de reprise), et un test Robolectric qui ouvre chacun des écrans avec des
+données.
 Les scripts de remplissage ont en outre été vérifiés dans Chromium sur des formulaires types (formulaire classique,
 champs contrôlés de type React, inscription ignorée, connexion en deux étapes, champ masqué).
