@@ -27,6 +27,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 val kind = runCatching { ReminderKind.valueOf(intent.getStringExtra("kind") ?: "") }.getOrNull() ?: return
                 async(ctx) { c.reminders.fire(kind, id, intent.getBooleanExtra("deferred", false)) }
             }
+            ACTION_FLOAT_SNOOZE -> {
+                c.reminders.snoozeFloating(id, 15)
+                c.notifier.cancel(8000 + id.toInt())
+                async(ctx) {
+                    c.db.selfControl().insertDelivery(
+                        fr.mycopilot.app.data.db.ReminderDeliveryEntity(messageId = id, label = "Message $id", outcome = fr.mycopilot.app.data.db.DeliveryOutcome.REPORTE),
+                    )
+                }
+            }
             ACTION_TASK_DONE -> async(ctx) {
                 c.tasks.get(id)?.let { c.tasks.setStatus(it, TaskStatus.TERMINEE) }
                 c.notifier.cancel(ReminderKind.TASK.code * 10_000_000 + id.toInt())
@@ -55,6 +64,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_FIRE = "fr.mycopilot.app.REMINDER_FIRE"
         const val ACTION_TASK_DONE = "fr.mycopilot.app.TASK_DONE"
         const val ACTION_TASK_SNOOZE = "fr.mycopilot.app.TASK_SNOOZE"
+        const val ACTION_FLOAT_SNOOZE = "fr.mycopilot.app.FLOAT_SNOOZE"
     }
 }
 

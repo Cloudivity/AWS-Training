@@ -68,6 +68,7 @@ import fr.mycopilot.app.ui.projects.ProjectEditScreen
 import fr.mycopilot.app.ui.projects.ProjectsScreen
 import fr.mycopilot.app.ui.review.ReviewScreen
 import fr.mycopilot.app.ui.selfcontrol.CalmScreen
+import fr.mycopilot.app.ui.selfcontrol.FloatingMessageEditScreen
 import fr.mycopilot.app.ui.selfcontrol.FloatingMessagesScreen
 import fr.mycopilot.app.ui.selfcontrol.IfThenScreen
 import fr.mycopilot.app.ui.selfcontrol.JournalEditScreen
@@ -255,6 +256,7 @@ private fun MainNav(container: AppContainer) {
                 composable("journal") { JournalScreen(nav) }
                 composable("journal/{id}", listOf(longArg("id"))) { JournalEditScreen(nav, it.long("id")) }
                 composable("floating") { FloatingMessagesScreen(nav) }
+                composable("floatingMessage/{id}", listOf(longArg("id"))) { FloatingMessageEditScreen(nav, it.long("id")) }
                 composable("vocal") { VocalCoachScreen(nav) }
                 composable("ifthen") { IfThenScreen(nav) }
 

@@ -76,7 +76,7 @@ class NavigationSmokeTest {
             "selfcontrol", "stop", "calm", "journal", "journal/0", "journal/${ids.journal}", "floating", "vocal", "ifthen",
             "health", "help", "home", "list/${ids.list}", "expenses",
             "neuro", "checkin", "habits", "share",
-            "braindump", "braindump?voice=true", "event/0?day=${Dates.todayEpoch()}&title=${enc("Dentiste")}&min=600",
+            "braindump", "braindump?voice=true", "floatingMessage/0", "floatingMessage/1", "event/0?day=${Dates.todayEpoch()}&title=${enc("Dentiste")}&min=600",
         )
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()

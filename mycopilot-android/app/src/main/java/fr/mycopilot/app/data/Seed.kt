@@ -77,11 +77,11 @@ object Seed {
 
     /** §24 : 4 à 5 rappels par jour au plus, créés désactivés. */
     val floating = listOf(
-        FloatingMessageEntity(text = "Une chose à la fois.", category = "Concentration", enabled = false, timeMinutes = 8 * 60 + 45, days = "1,2,3,4,5"),
-        FloatingMessageEntity(text = "Écoute. Laisse l'autre terminer.", category = "Écoute", enabled = false, timeMinutes = 9 * 60 + 20, days = "2,4", contextFilter = "SUR_SITE"),
-        FloatingMessageEntity(text = "Ta vie privée t'appartient.", category = "Discrétion", enabled = false, timeMinutes = 12 * 60 + 10, days = "2,4"),
-        FloatingMessageEntity(text = "Parle calmement et lentement.", category = "Voix", enabled = false, timeMinutes = 14 * 60, days = "1,2,3,4,5", jitterMin = 30),
-        FloatingMessageEntity(text = "Prends trois secondes avant de répondre.", category = "Impulsivité", enabled = false, timeMinutes = 16 * 60, days = "1,2,3,4,5", jitterMin = 30),
+        FloatingMessageEntity(text = "Une chose à la fois.", category = "Concentration", enabled = false, timeMinutes = 8 * 60 + 45, windows = "525", days = "1,2,3,4,5"),
+        FloatingMessageEntity(text = "Écoute. Laisse l'autre terminer.", category = "Écoute", enabled = false, timeMinutes = 9 * 60 + 20, windows = "560", days = "2,4", contextFilter = "SUR_SITE"),
+        FloatingMessageEntity(text = "Ta vie privée t'appartient.", category = "Discrétion", enabled = false, timeMinutes = 12 * 60 + 10, windows = "730", days = "2,4"),
+        FloatingMessageEntity(text = "Parle calmement et lentement.", category = "Voix", enabled = false, timeMinutes = 14 * 60, windows = "840-870", days = "1,2,3,4,5", jitterMin = 30),
+        FloatingMessageEntity(text = "Prends trois secondes avant de répondre.", category = "Impulsivité", enabled = false, timeMinutes = 16 * 60, windows = "960-990", days = "1,2,3,4,5", jitterMin = 30),
     )
 
     /** SC-08 */

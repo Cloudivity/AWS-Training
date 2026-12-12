@@ -91,4 +91,41 @@ class BackgroundFlowsTest {
         assertTrue(shadowOf(nm).allNotifications.any { it.channelId == Channels.FLOTTANTS })
         assertEquals(1, c.db.selfControl().message(id)!!.shownCount)
     }
+
+    @Test
+    fun floatingMessageDisplayModes() = runBlocking {
+        val nm = app.getSystemService(NotificationManager::class.java)
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+        // Bannière seule : pas de notification quand la superposition est possible
+        val banner = c.db.selfControl().upsertMessage(FloatingMessageEntity(text = "Une chose à la fois.", category = "Concentration", windows = "600"))
+        val r1 = c.reminders.showFloating(banner, "Une chose à la fois.", display = fr.mycopilot.app.data.db.FloatDisplay.BANNIERE)
+        assertTrue(r1.banner); assertFalse(r1.notification)
+        fr.mycopilot.app.notify.FloatingOverlay.dismiss(app)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        // Bannière + notification : les deux, et la notification propose « Plus tard » et « STOP »
+        val both = c.db.selfControl().upsertMessage(FloatingMessageEntity(text = "Parle calmement.", category = "Voix", windows = "600"))
+        val r2 = c.reminders.showFloating(both, "Parle calmement.", display = fr.mycopilot.app.data.db.FloatDisplay.BANNIERE_NOTIFICATION, title = "Voix")
+        assertTrue(r2.banner); assertTrue(r2.notification)
+        val posted = shadowOf(nm).activeNotifications.first { it.id == 8000 + both.toInt() }
+        assertEquals(listOf("Plus tard", "STOP"), posted.notification.actions.map { it.title.toString() })
+        fr.mycopilot.app.notify.FloatingOverlay.dismiss(app)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        // Notification seule
+        val notif = c.db.selfControl().upsertMessage(FloatingMessageEntity(text = "Écoute.", category = "Écoute", windows = "600"))
+        val r3 = c.reminders.showFloating(notif, "Écoute.", display = fr.mycopilot.app.data.db.FloatDisplay.NOTIFICATION)
+        assertFalse(r3.banner); assertTrue(r3.notification)
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+    }
+
+    @Test
+    fun floatingMessageWithContextIsSkippedOnOtherDays() = runBlocking {
+        val today = Dates.today()
+        val other = fr.mycopilot.app.data.db.DayContext.entries.first { it != fr.mycopilot.app.domain.DayDefaults.contextFor(today, c.settings.value.week) }
+        val id = c.db.selfControl().upsertMessage(FloatingMessageEntity(text = "Écoute.", category = "Écoute", windows = "600", contextFilter = other.name, display = fr.mycopilot.app.data.db.FloatDisplay.NOTIFICATION))
+        c.reminders.fire(ReminderKind.FLOAT, id, deferred = false)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val nm = app.getSystemService(NotificationManager::class.java)
+        assertTrue(shadowOf(nm).activeNotifications.none { it.id == 8000 + id.toInt() })
+        assertEquals(0, c.db.selfControl().message(id)!!.shownCount)
+    }
 }

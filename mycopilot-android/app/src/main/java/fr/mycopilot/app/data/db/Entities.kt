@@ -343,6 +343,17 @@ data class FloatingMessageEntity(
     val contextFilter: String = "",
     val shownCount: Int = 0,
     val dismissedCount: Int = 0,
+    /**
+     * Créneaux « début-fin » en minutes séparés par « ; » (« 540-720;870 ») : une heure seule est une heure fixe,
+     * une plage reçoit le message une fois ou à la fréquence [intervalMin]. Remplace [timeMinutes] / [jitterMin] (v1).
+     */
+    val windows: String = "",
+    /** Fréquence dans les plages : 0 = une fois par plage. */
+    val intervalMin: Int = 0,
+    /** Moment légèrement variable dans la plage (semi-aléatoire borné, FLOAT-04). */
+    val randomize: Boolean = true,
+    /** Bannière, bannière et notification, ou notification seule. */
+    val display: FloatDisplay = FloatDisplay.BANNIERE,
 )
 
 @Entity(tableName = "reminder_deliveries", indices = [Index("at")])

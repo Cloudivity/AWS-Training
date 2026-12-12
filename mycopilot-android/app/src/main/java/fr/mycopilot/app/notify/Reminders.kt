@@ -19,10 +19,10 @@ import fr.mycopilot.app.data.db.VideoEntity
 import fr.mycopilot.app.data.prefs.SettingsStore
 import fr.mycopilot.app.domain.Dates
 import fr.mycopilot.app.domain.DayDefaults
+import fr.mycopilot.app.domain.FloatingSchedule
+import fr.mycopilot.app.data.db.FloatDisplay
 import fr.mycopilot.app.focus.FocusController
-import java.time.DayOfWeek
 import java.time.LocalDate
-import kotlin.random.Random
 
 enum class ReminderKind(val code: Int) { TASK(1), FOLLOWUP(2), EVENT(3), FLOAT(4), TREATMENT(5), VIDEO(6) }
 
@@ -97,22 +97,15 @@ class ReminderEngine(
         nextFloatingAt(m, System.currentTimeMillis())?.let { set(ReminderKind.FLOAT, m.id, it) }
     }
 
-    /** Prochaine occurrence : heure fixe + fenêtre semi-aléatoire bornée, jours choisis (FLOAT-04). */
+    /** Prochain passage : jours, heures fixes et plages horaires, contexte de la semaine type (FLOAT-04/05). */
     fun nextFloatingAt(m: FloatingMessageEntity, now: Long): Long? {
         if (!m.enabled) return null
-        val time = m.timeMinutes ?: return null
-        val days = m.days.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..7 }?.let { d -> DayOfWeek.of(d) } }.toSet()
-        if (days.isEmpty()) return null
-        var day = Dates.today()
-        repeat(8) {
-            if (day.dayOfWeek in days) {
-                val jitter = if (m.jitterMin > 0) Random.nextInt(0, m.jitterMin + 1) else 0
-                val at = Dates.at(day, time + jitter)
-                if (at > now) return at
-            }
-            day = day.plusDays(1)
-        }
-        return null
+        val week = settings.value.week
+        return FloatingSchedule.next(
+            m.id, FloatingSchedule.parseDays(m.days), FloatingSchedule.windowsOf(m.windows, m.timeMinutes, m.jitterMin),
+            m.intervalMin, m.randomize, now,
+            allowedOn = { day -> m.contextFilter.isBlank() || DayDefaults.contextFor(day, week).name == m.contextFilter },
+        )
     }
 
     suspend fun rescheduleAll() {
@@ -160,8 +153,23 @@ class ReminderEngine(
 
     /* --------------------------------- Exécution --------------------------------- */
 
+    /** Contexte réel du jour (choisi sur l'écran Aujourd'hui, sinon semaine type). */
+    private suspend fun todayContext(): String {
+        val today = Dates.today()
+        return (db.checkIns().day(today.toEpochDay())?.context ?: DayDefaults.contextFor(today, settings.value.week)).name
+    }
+
     suspend fun fire(kind: ReminderKind, id: Long, deferred: Boolean) {
         val now = System.currentTimeMillis()
+        if (kind == ReminderKind.FLOAT) {
+            val m = db.selfControl().message(id) ?: return
+            if (!m.enabled) return
+            if (m.contextFilter.isNotBlank() && m.contextFilter != todayContext()) {
+                log(kind, id, "non affiché (contexte du jour différent)", DeliveryOutcome.IGNORE)
+                rescheduleRecurring(kind, id)
+                return
+            }
+        }
         when (val g = gate(kind, now)) {
             is Gate.Drop -> {
                 log(kind, id, "non affiché (${g.reason})", DeliveryOutcome.IGNORE)
@@ -244,27 +252,58 @@ class ReminderEngine(
             }
             ReminderKind.FLOAT -> {
                 val m = db.selfControl().message(id) ?: return
-                showFloating(m.id, m.text)
+                val shown = showFloating(m.id, m.text, display = m.display, title = m.category)
                 db.selfControl().upsertMessage(m.copy(shownCount = m.shownCount + 1))
+                val how = listOfNotNull("bannière".takeIf { shown.banner }, "notification".takeIf { shown.notification }).joinToString(" + ")
+                db.history().insert(HistoryEntity(entityType = "rappel_float", entityId = id, text = "message affiché ($how)", automatic = true))
+                // La bannière enregistre elle-même « Affiché » ; une notification seule est tracée ici.
+                if (!shown.banner && shown.notification) {
+                    db.selfControl().insertDelivery(ReminderDeliveryEntity(messageId = id, label = "Message $id", outcome = DeliveryOutcome.NOTIFICATION))
+                }
             }
         }
     }
 
-    /** FLOAT-02 : bannière par-dessus les autres applications si autorisée, sinon notification de repli. */
-    fun showFloating(id: Long?, text: String, preview: Boolean = false) {
+    /**
+     * FLOAT-02 : bannière par-dessus les autres applications si autorisée, et/ou notification selon [display].
+     * En mode « Bannière », la notification n'est qu'un repli (superposition refusée ou écran verrouillé).
+     * Retourne la façon dont le message a été montré.
+     */
+    fun showFloating(id: Long?, text: String, preview: Boolean = false, display: FloatDisplay = FloatDisplay.BANNIERE, title: String? = null): FloatShown {
         val s = settings.value
         val locked = ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val overlayOk = AndroidSettings.canDrawOverlays(ctx) && !locked
-        if (overlayOk) {
-            FloatingOverlay.show(ctx, id, text, s.floatingDurationSec, s.floatingTop, s.floatingTextSp, s.floatingVibrate)
-            if (!preview) countDelivery(true)
-        } else {
-            val b = notifier.builder(Channels.FLOTTANTS, "Intention", text, sensitive = true)
-                .setContentIntent(notifier.openAppIntent("selfcontrol", 9000 + (id ?: 0L).toInt()))
-                .setTimeoutAfter(30 * 60_000L)
-            if (notifier.post(8000 + (id ?: 0L).toInt(), b) && !preview) countDelivery(true)
+        val banner = display != FloatDisplay.NOTIFICATION && overlayOk
+        val notification = display != FloatDisplay.BANNIERE || !banner
+        if (banner) FloatingOverlay.show(ctx, id, text, s.floatingDurationSec, s.floatingTop, s.floatingTextSp, s.floatingVibrate)
+        var posted = false
+        if (notification) {
+            val nid = 8000 + (id ?: 0L).toInt()
+            // Texte masqué sur l'écran verrouillé (FLOAT-05) ; ouvre les messages flottants.
+            val b = notifier.builder(Channels.FLOTTANTS, title?.takeIf { it.isNotBlank() } ?: "Intention", text, sensitive = true)
+                .setContentIntent(notifier.openAppIntent("floating", 9000 + (id ?: 0L).toInt()))
+                .setOnlyAlertOnce(true)
+            // Repli : disparaît après 30 min ; notification choisie : reste jusqu'à ce qu'on la balaie.
+            if (display == FloatDisplay.BANNIERE) b.setTimeoutAfter(30 * 60_000L)
+            if (id != null) b.addAction(
+                NotificationCompat.Action(
+                    0, "Plus tard",
+                    PendingIntent.getBroadcast(
+                        ctx, 7000 + id.toInt(),
+                        Intent(ctx, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_FLOAT_SNOOZE).putExtra("id", id)
+                            .setData(android.net.Uri.parse("mycopilot://float/snooze/$id")),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                ),
+            )
+            b.addAction(NotificationCompat.Action(0, "STOP", notifier.openAppIntent("stop", 7500 + (id ?: 0L).toInt())))
+            posted = notifier.post(nid, b)
         }
+        if (!preview && (banner || posted)) countDelivery(true)
+        return FloatShown(banner, posted)
     }
+
+    data class FloatShown(val banner: Boolean, val notification: Boolean)
 
     /** Rappel ponctuel « dans N minutes » pour un message reporté. */
     fun snoozeFloating(id: Long, minutes: Int) = set(ReminderKind.FLOAT, id, System.currentTimeMillis() + minutes * 60_000L, deferred = true)

@@ -33,6 +33,13 @@ enum class CaptureSource(val label: String) {
     TEXTE("Texte"), VOIX("Dictée"), PARTAGE("Partage"), WIDGET("Widget"), FOCUS("Distraction (focus)"), VIDE_TETE("Vide-tête")
 }
 
+/** Affichage d'un message flottant (FLOAT-02). */
+enum class FloatDisplay(val label: String, val hint: String) {
+    BANNIERE("Bannière", "Au-dessus des autres applications ; notification seulement si la bannière est impossible."),
+    BANNIERE_NOTIFICATION("Bannière + notification", "La bannière s'affiche et le message reste aussi dans les notifications."),
+    NOTIFICATION("Notification seule", "Uniquement dans les notifications, sans bannière."),
+}
+
 enum class NoteKind(val label: String) { NOTE("Note"), IDEE("Idée"), FICHE("Fiche") }
 
 enum class ProjectStatus(val label: String) { ACTIF("Actif"), EN_PAUSE("En pause"), TERMINE("Terminé") }
@@ -81,7 +88,7 @@ enum class BehaviorType(val label: String) {
 }
 
 enum class DeliveryOutcome(val label: String) {
-    AFFICHE("Affiché"), NOTIFICATION("Notification de repli"), FERME("Fermé"),
+    AFFICHE("Affiché"), NOTIFICATION("Notification"), FERME("Fermé"),
     REPORTE("Reporté"), STOP("STOP ouvert"), DIFFERE("Différé"), IGNORE("Ignoré")
 }
 

@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    version = 1,
+    version = 2,
     exportSchema = true,
     entities = [
         CaptureEntity::class, TaskEntity::class, GoalEntity::class, HistoryEntity::class, NoteEntity::class,
@@ -37,8 +39,29 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun habits(): HabitDao
 
     companion object {
-        fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "mycopilot.db")
+        const val NAME = "mycopilot.db"
+
+        /** v2 : créneaux, fréquence et affichage des messages flottants (l'heure fixe v1 devient un créneau). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE floating_messages ADD COLUMN windows TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE floating_messages ADD COLUMN intervalMin INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE floating_messages ADD COLUMN randomize INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE floating_messages ADD COLUMN display TEXT NOT NULL DEFAULT 'BANNIERE'")
+                db.execSQL(
+                    "UPDATE floating_messages SET windows = CASE WHEN jitterMin > 0 " +
+                        "THEN timeMinutes || '-' || (timeMinutes + jitterMin) ELSE CAST(timeMinutes AS TEXT) END " +
+                        "WHERE timeMinutes IS NOT NULL",
+                )
+            }
+        }
+
+        /** Migrations explicites : une mise à jour de l'application ne supprime jamais les données. */
+        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+
+        fun build(context: Context, name: String = NAME): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .addMigrations(*MIGRATIONS)
                 // Les écritures validées sont journalisées (WAL) : aucune perte après fermeture involontaire (SEC-07).
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .build()

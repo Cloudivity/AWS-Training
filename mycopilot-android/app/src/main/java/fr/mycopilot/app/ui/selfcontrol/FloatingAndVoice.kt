@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import fr.mycopilot.app.data.db.*
 import fr.mycopilot.app.domain.Dates
+import fr.mycopilot.app.domain.FloatingSchedule
+import fr.mycopilot.app.ui.go
 import fr.mycopilot.app.ui.components.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -38,8 +40,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.log10
 import kotlin.math.sqrt
 
-private val CATEGORIES = listOf("Discrétion", "Voix", "Écoute", "Impulsivité", "Calme", "Santé", "Concentration", "Valeurs")
-private val DAY_LABELS = listOf("L", "M", "M", "J", "V", "S", "D")
+internal val CATEGORIES = listOf("Discrétion", "Voix", "Écoute", "Impulsivité", "Calme", "Santé", "Concentration", "Valeurs")
+internal val DAY_LABELS = listOf("L", "M", "M", "J", "V", "S", "D")
 
 /** FLOAT-01..07 : bibliothèque, présentation, fréquence, contrôle et historique des messages flottants. */
 @Composable
@@ -50,12 +52,11 @@ fun FloatingMessagesScreen(nav: NavController) {
     val settings by c.settings.state.collectAsStateWithLifecycle()
     val messages by c.db.selfControl().observeMessages().collectAsStateWithLifecycle(emptyList())
     val deliveries by c.db.selfControl().observeDeliveries().collectAsStateWithLifecycle(emptyList())
-    var editing by remember { mutableStateOf<FloatingMessageEntity?>(null) }
     var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
     val overlayLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { overlayAllowed = Settings.canDrawOverlays(ctx) }
 
     AppScreen("Rappels flottants", onBack = { nav.popBackStack() }, fab = {
-        ExtendedFloatingActionButton(onClick = { editing = FloatingMessageEntity(text = "", category = CATEGORIES.first(), timeMinutes = 10 * 60) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Message") })
+        ExtendedFloatingActionButton(onClick = { nav.go("floatingMessage/0") }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Message") })
     }) { padding ->
         ScrollColumn(padding) {
             LabeledSwitch("Messages flottants activés", settings.floatingEnabled, "Désactivation globale immédiate.") { on ->
@@ -94,10 +95,13 @@ fun FloatingMessagesScreen(nav: NavController) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(m.text, fontWeight = FontWeight.SemiBold)
-                                    val days = m.days.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..7 }.joinToString("") { DAY_LABELS[it - 1] }
-                                    Text(listOfNotNull(m.timeMinutes?.let { Dates.formatTime(it) + if (m.jitterMin > 0) " (+0–${m.jitterMin} min)" else "" }, days.ifBlank { null },
+                                    Text(
+                                        FloatingSchedule.describe(FloatingSchedule.parseDays(m.days), FloatingSchedule.windowsOf(m.windows, m.timeMinutes, m.jitterMin), m.intervalMin),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Text(listOfNotNull(m.display.label,
                                         m.contextFilter.ifBlank { null }?.let { runCatching { DayContext.valueOf(it).label }.getOrNull() }, "affiché ${m.shownCount}×").joinToString(" · "),
-                                        style = MaterialTheme.typography.bodySmall)
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(m.enabled, { on ->
                                     scope.launch {
@@ -108,15 +112,15 @@ fun FloatingMessagesScreen(nav: NavController) {
                                 })
                             }
                             Row {
-                                TextButton(onClick = { editing = m }) { Text("Modifier") }
-                                TextButton(onClick = { c.reminders.showFloating(m.id, m.text, preview = true) }) { Text("Tester") }
+                                TextButton(onClick = { nav.go("floatingMessage/${m.id}") }) { Text("Modifier") }
+                                TextButton(onClick = { c.reminders.showFloating(m.id, m.text, preview = true, display = m.display, title = m.category) }) { Text("Tester") }
                             }
                         }
                     }
                 }
             }
             messages.filter { it.category !in CATEGORIES }.forEach { m ->
-                SectionCard(m.category) { Text(m.text); TextButton(onClick = { editing = m }) { Text("Modifier") } }
+                SectionCard(m.category) { Text(m.text); TextButton(onClick = { nav.go("floatingMessage/${m.id}") }) { Text("Modifier") } }
             }
 
             SectionCard("Historique récent") {
@@ -129,61 +133,7 @@ fun FloatingMessagesScreen(nav: NavController) {
         }
     }
 
-    editing?.let { m ->
-        MessageDialog(m, onDismiss = { editing = null }, onDelete = {
-            editing = null
-            scope.launch {
-                c.reminders.cancel(fr.mycopilot.app.notify.ReminderKind.FLOAT, m.id)
-                c.db.selfControl().deleteMessage(m)
-                c.undo.offer("Message supprimé") { c.db.selfControl().upsertMessage(m); c.reminders.scheduleFloating(m) }
-            }
-        }) { updated ->
-            editing = null
-            scope.launch {
-                val id = c.db.selfControl().upsertMessage(updated).let { if (it <= 0) updated.id else it }
-                c.reminders.scheduleFloating(updated.copy(id = id))
-            }
-        }
-    }
 }
-
-@Composable
-private fun MessageDialog(m: FloatingMessageEntity, onDismiss: () -> Unit, onDelete: () -> Unit, onSave: (FloatingMessageEntity) -> Unit) {
-    var cur by remember(m) { mutableStateOf(m) }
-    val days = cur.days.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (m.id == 0L) "Nouveau message" else "Modifier le message") },
-        text = {
-            Column(Modifier.verticalScrollCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(cur.text, { if (it.length <= 80) cur = cur.copy(text = it) }, label = { Text("Texte court (80 car. max)") })
-                ChoiceChips(CATEGORIES, cur.category, { it }) { it?.let { k -> cur = cur.copy(category = k) } }
-                TimeButton("Heure", cur.timeMinutes) { cur = cur.copy(timeMinutes = it) }
-                Text("Jours", style = MaterialTheme.typography.labelLarge)
-                MultiChips((1..7).toList(), days, { DAY_LABELS[it - 1] }) { d ->
-                    val nd = if (d in days) days - d else days + d
-                    cur = cur.copy(days = nd.sorted().joinToString(","))
-                }
-                Text("Fenêtre semi-aléatoire", style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf(0, 15, 30, 60), cur.jitterMin, { if (it == 0) "Heure fixe" else "+0–$it min" }) { it?.let { j -> cur = cur.copy(jitterMin = j) } }
-                Text("Contexte", style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(DayContext.entries, cur.contextFilter.takeIf { it.isNotBlank() }?.let { runCatching { DayContext.valueOf(it) }.getOrNull() }, { it.label }, allowDeselect = true) {
-                    cur = cur.copy(contextFilter = it?.name ?: "")
-                }
-            }
-        },
-        confirmButton = { TextButton(enabled = cur.text.isNotBlank() && days.isNotEmpty(), onClick = { onSave(cur.copy(text = cur.text.trim())) }) { Text("Enregistrer") } },
-        dismissButton = {
-            Row {
-                if (m.id != 0L) TextButton(onClick = onDelete) { Text("Supprimer") }
-                TextButton(onClick = onDismiss) { Text("Annuler") }
-            }
-        },
-    )
-}
-
-@Composable
-private fun Modifier.verticalScrollCompat(): Modifier = this.heightIn(max = 480.dp).verticalScroll(rememberScrollState())
 
 /* ------------------------------ Coach vocal (SC-05/06/07) ------------------------------ */
 
