@@ -4,6 +4,7 @@ import android.app.Application
 import fr.mycopilot.app.data.Seed
 import fr.mycopilot.app.data.TaskRepository
 import fr.mycopilot.app.data.UndoBus
+import fr.mycopilot.app.data.backup.BackupManager
 import fr.mycopilot.app.data.db.AppDatabase
 import fr.mycopilot.app.data.prefs.SettingsStore
 import fr.mycopilot.app.focus.FocusController
@@ -39,6 +40,9 @@ class AppContainer(app: Application) {
     val tasks = TaskRepository(db, reminders, undo)
     val vault = CredentialVault(PrefsKeyValueStore(app), KeystoreCipher())
 
+    /** Sauvegardes chiffrées ; le mot de passe des sauvegardes automatiques est protégé par sa propre clé Keystore. */
+    val backup = BackupManager(app, db, settings, reminders, alarms, notifier, KeystoreCipher("mycopilot_backup_v1"))
+
     /** Coffre des identifiants vidéo. */
     val vaultLock = UnlockSession { settings.value.vaultRequireUnlock to settings.value.vaultTimeoutMin }
 
@@ -60,6 +64,8 @@ class MyCopilotApp : Application() {
             Seed.ensure(container.db)
             container.focus.restore()
             container.reminders.rescheduleAll()
+            // Sauvegarde hebdomadaire en retard (téléphone éteint au moment prévu) : faite maintenant, sinon reprogrammée.
+            runCatching { container.backup.runAuto() }
             val retention = container.settings.value.historyRetentionDays
             container.db.history().purgeBefore(System.currentTimeMillis() - retention * 86_400_000L)
         }

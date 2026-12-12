@@ -204,6 +204,7 @@ private fun MainNav(container: AppContainer) {
                 composable("search") { SearchScreen(nav) }
                 composable("settings") { SettingsScreen(nav) }
                 composable("activity") { ActivityLogScreen(nav) }
+                composable("backup") { fr.mycopilot.app.ui.settings.BackupScreen(nav) }
 
                 composable("tasks") { TaskListScreen(nav) }
                 composable(

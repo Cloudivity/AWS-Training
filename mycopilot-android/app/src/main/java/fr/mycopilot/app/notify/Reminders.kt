@@ -116,6 +116,15 @@ class ReminderEngine(
         db.videos().withReviewDate().filter { (it.reviewDate ?: 0) >= Dates.todayEpoch() }.forEach { scheduleVideo(it) }
     }
 
+    /** Annule toutes les alarmes en place (avant une restauration : les identifiants vont changer de sens). */
+    suspend fun cancelAll() {
+        db.tasks().openTasks().forEach { cancel(ReminderKind.TASK, it.id); cancel(ReminderKind.FOLLOWUP, it.id) }
+        db.events().upcoming(System.currentTimeMillis()).forEach { cancel(ReminderKind.EVENT, it.id) }
+        db.selfControl().messages().forEach { cancel(ReminderKind.FLOAT, it.id) }
+        db.health().treatmentsWithReminder().forEach { cancel(ReminderKind.TREATMENT, it.id) }
+        db.videos().withReviewDate().forEach { cancel(ReminderKind.VIDEO, it.id) }
+    }
+
     /* --------------------------------- Arbitrage --------------------------------- */
 
     private fun todayKey() = "count_${Dates.todayEpoch()}"

@@ -8,7 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    version = 2,
+    version = AppDatabase.VERSION,
     exportSchema = true,
     entities = [
         CaptureEntity::class, TaskEntity::class, GoalEntity::class, HistoryEntity::class, NoteEntity::class,
@@ -40,6 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "mycopilot.db"
+        const val VERSION = 2
 
         /** v2 : créneaux, fréquence et affichage des messages flottants (l'heure fixe v1 devient un créneau). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -56,7 +57,10 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /** Migrations explicites : une mise à jour de l'application ne supprime jamais les données. */
+        /**
+         * Migrations explicites : une mise à jour de l'application ne supprime jamais les données.
+         * Chaque migration a son équivalent pour les sauvegardes dans `BackupData.upgrade`.
+         */
         val MIGRATIONS = arrayOf(MIGRATION_1_2)
 
         fun build(context: Context, name: String = NAME): AppDatabase =

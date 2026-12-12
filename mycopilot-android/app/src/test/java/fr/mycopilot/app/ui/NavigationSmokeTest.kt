@@ -64,7 +64,7 @@ class NavigationSmokeTest {
         val ids = seed(c)
         val routes = listOf(
             "today", "inbox", "inbox?capture=true", "spaces", "videos", "review",
-            "assistant", "assistant?text=${enc("Ajoute une tâche appeler le garage demain à 10h")}", "search", "settings", "activity",
+            "assistant", "assistant?text=${enc("Ajoute une tâche appeler le garage demain à 10h")}", "search", "settings", "activity", "backup",
             "tasks", "task/0", "task/${ids.task}", "goals", "goal/0", "goal/${ids.goal}",
             "focus", "focus?goal=${enc("Réviser S3")}&videoId=${ids.video}&minutes=25",
             "video/${ids.video}", "videoEdit/0", "videoEdit/${ids.video}", "videoEdit/0?url=${enc("https://www.udemy.com/course/y/")}&title=${enc("Cours")}",

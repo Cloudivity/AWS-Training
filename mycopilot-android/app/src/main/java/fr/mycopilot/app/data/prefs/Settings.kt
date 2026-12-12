@@ -90,6 +90,12 @@ class SettingsStore(context: Context) {
         _state.value = AppSettings()
     }
 
+    /** Paramètres sérialisés, pour la sauvegarde chiffrée. */
+    fun exportJson(): String = toJson(_state.value)
+
+    /** Restauration : les clés inconnues sont ignorées, les absentes gardent leur valeur par défaut. */
+    fun importJson(json: String) = update { fromJson(json) }
+
     private fun read(): AppSettings = prefs.getString("json", null)?.let { runCatching { fromJson(it) }.getOrNull() } ?: AppSettings()
 
     private fun toJson(s: AppSettings): String = JSONObject().apply {

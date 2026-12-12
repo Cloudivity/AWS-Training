@@ -161,8 +161,9 @@ fun SettingsScreen(nav: NavController) {
 
             // ------------------------------------------------------------------ Données
             SectionCard("Mes données") {
-                Text("Toutes les données restent sur cet appareil. Sauvegarde cloud Android désactivée.", style = MaterialTheme.typography.bodySmall)
+                Text("Toutes les données restent sur cet appareil. Sauvegarde cloud Android désactivée : utilisez la sauvegarde chiffrée pour changer de téléphone.", style = MaterialTheme.typography.bodySmall)
                 LabeledSwitch("Inclure les espaces sensibles dans l'export", includeSensitive, "Santé, finances, journal. Les identifiants des sites ne sont jamais exportés.") { includeSensitive = it }
+                Button(onClick = { nav.go("backup") }) { Icon(Icons.Default.Backup, null); Text(" Sauvegarde chiffrée et restauration") }
                 OutlinedButton(onClick = { exporter.launch("mycopilot-export-${Dates.todayEpoch()}.json") }) { Icon(Icons.Default.Download, null); Text(" Exporter (JSON)") }
                 OutlinedButton(onClick = { nav.go("activity") }) { Icon(Icons.Default.History, null); Text(" Journal des actions automatiques") }
                 OutlinedButton(onClick = { c.vaultLock.lock(); c.sensitiveLock.lock(); toast(ctx, "Coffre et espaces sensibles verrouillés") }) { Icon(Icons.Default.Lock, null); Text(" Verrouiller maintenant") }
@@ -175,13 +176,15 @@ fun SettingsScreen(nav: NavController) {
 
     if (confirmWipe) ConfirmDialog(
         "Tout supprimer ?",
-        "Tâches, notes, agenda, vidéothèque, journaux, identifiants chiffrés et sessions des sites intégrés seront définitivement effacés de cet appareil.",
+        "Tâches, notes, agenda, vidéothèque, journaux, identifiants chiffrés et sessions des sites intégrés seront définitivement effacés de cet appareil. " +
+            "La sauvegarde automatique est désactivée ; les fichiers de sauvegarde déjà créés ne sont pas supprimés.",
         "Tout supprimer",
         onConfirm = {
             confirmWipe = false
             scope.launch {
                 withContext(Dispatchers.IO) { c.db.clearAllTables() }
                 c.vault.wipe()
+                c.backup.forget()
                 CookieManager.getInstance().removeAllCookies(null)
                 WebStorage.getInstance().deleteAllData()
                 c.focus.stop()
@@ -238,6 +241,11 @@ fun OnboardingScreen() {
     val c = LocalContainer.current
     val s by c.settings.state.collectAsStateWithLifecycle()
     var step by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    val ctx = LocalContext.current
+    val restore = rememberRestoreFlow(onBusy = { busy = it }) { summary ->
+        toast(ctx, "Sauvegarde du ${Dates.formatDateTime(summary.createdAt)} restaurée")
+    }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { step = 2 }
 
     Scaffold { padding ->
@@ -252,6 +260,7 @@ fun OnboardingScreen() {
                         LabeledSwitch(m.label, m in s.modules, m.description) { on -> c.settings.update { it.copy(modules = if (on) it.modules + m else it.modules - m) } }
                     }
                     Button(onClick = { step = 1 }, Modifier.fillMaxWidth()) { Text("Continuer") }
+                    TextButton(onClick = restore, Modifier.fillMaxWidth()) { Text("Vous changez de téléphone ? Restaurer une sauvegarde") }
                 }
                 1 -> {
                     Text("Rappels discrets", style = MaterialTheme.typography.titleMedium)
@@ -268,5 +277,8 @@ fun OnboardingScreen() {
                 }
             }
         }
+    }
+    busy?.let { text ->
+        AlertDialog(onDismissRequest = {}, confirmButton = {}, text = { Text(text) })
     }
 }

@@ -27,6 +27,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val kind = runCatching { ReminderKind.valueOf(intent.getStringExtra("kind") ?: "") }.getOrNull() ?: return
                 async(ctx) { c.reminders.fire(kind, id, intent.getBooleanExtra("deferred", false)) }
             }
+            ACTION_BACKUP -> async(ctx) { runCatching { c.backup.runAuto() } }
             ACTION_FLOAT_SNOOZE -> {
                 c.reminders.snoozeFloating(id, 15)
                 c.notifier.cancel(8000 + id.toInt())
@@ -65,6 +66,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_TASK_DONE = "fr.mycopilot.app.TASK_DONE"
         const val ACTION_TASK_SNOOZE = "fr.mycopilot.app.TASK_SNOOZE"
         const val ACTION_FLOAT_SNOOZE = "fr.mycopilot.app.FLOAT_SNOOZE"
+        const val ACTION_BACKUP = "fr.mycopilot.app.AUTO_BACKUP"
     }
 }
 
@@ -80,6 +82,7 @@ class BootReceiver : BroadcastReceiver() {
         async(ctx) {
             c.focus.restore()
             c.reminders.rescheduleAll()
+            c.backup.schedule()
         }
     }
 }
