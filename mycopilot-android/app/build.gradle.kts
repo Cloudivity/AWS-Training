@@ -1,9 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+/*
+ * Signature de la version optimisée (release) : clé personnelle déclarée dans keystore.properties (non versionné)
+ * ou par variables d'environnement. Sans clé, la release est signée avec la clé de partage du dépôt, pour test.
+ */
+val releaseProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun releaseValue(key: String, env: String): String? = releaseProps.getProperty(key) ?: System.getenv(env)
+val releaseStore = releaseValue("storeFile", "MYCOPILOT_KEYSTORE")
 
 android {
     namespace = "fr.mycopilot.app"
@@ -13,10 +25,28 @@ android {
         applicationId = "fr.mycopilot.app"
         minSdk = 31          // Android 12+
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-v1"
+        // À augmenter à chaque version distribuée : Android refuse une mise à jour dont le numéro baisse.
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        // Clé de partage versionnée (clé de débogage Android standard, non secrète) : toutes les compilations,
+        // quel que soit le poste, produisent des APK qui se mettent à jour les uns les autres sans perte de données.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        if (releaseStore != null) create("release") {
+            storeFile = rootProject.file(releaseStore)
+            storePassword = releaseValue("storePassword", "MYCOPILOT_KEYSTORE_PASSWORD")
+            keyAlias = releaseValue("keyAlias", "MYCOPILOT_KEY_ALIAS")
+            keyPassword = releaseValue("keyPassword", "MYCOPILOT_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -24,6 +54,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"
