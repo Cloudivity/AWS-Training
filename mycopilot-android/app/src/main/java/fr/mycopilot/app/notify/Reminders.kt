@@ -17,6 +17,7 @@ import fr.mycopilot.app.data.db.TaskStatus
 import fr.mycopilot.app.data.db.TreatmentEntity
 import fr.mycopilot.app.data.db.VideoEntity
 import fr.mycopilot.app.data.prefs.SettingsStore
+import fr.mycopilot.app.domain.BrainDump
 import fr.mycopilot.app.domain.Dates
 import fr.mycopilot.app.domain.DayDefaults
 import fr.mycopilot.app.domain.FloatingSchedule
@@ -24,7 +25,15 @@ import fr.mycopilot.app.data.db.FloatDisplay
 import fr.mycopilot.app.focus.FocusController
 import java.time.LocalDate
 
-enum class ReminderKind(val code: Int) { TASK(1), FOLLOWUP(2), EVENT(3), FLOAT(4), TREATMENT(5), VIDEO(6) }
+enum class ReminderKind(val code: Int) {
+    TASK(1), FOLLOWUP(2), EVENT(3), FLOAT(4), TREATMENT(5), VIDEO(6),
+
+    /** Moment soucis quotidien. */
+    WORRY(7),
+
+    /** Invitation du soir à vider sa tête avant de clore la journée. */
+    EVENING(8),
+}
 
 /** Décision d'arbitrage d'un rappel (AUTO-03, FLOAT-06, POMO-06). */
 sealed interface Gate {
@@ -108,7 +117,21 @@ class ReminderEngine(
         )
     }
 
+    /** Rendez-vous quotidiens : moment soucis et invitation du soir (id 0, une seule alarme chacun). */
+    fun scheduleDaily(now: Long = System.currentTimeMillis()) {
+        val s = settings.value
+        cancel(ReminderKind.WORRY, 0); cancel(ReminderKind.EVENING, 0)
+        fun next(min: Int): Long {
+            val today = Dates.today()
+            val t = Dates.at(today, min)
+            return if (t > now + 30_000) t else Dates.at(today.plusDays(1), min)
+        }
+        if (s.worryEnabled) set(ReminderKind.WORRY, 0, next(s.worryMin))
+        if (s.eveningDumpEnabled) set(ReminderKind.EVENING, 0, next(s.eveningDumpMin))
+    }
+
     suspend fun rescheduleAll() {
+        scheduleDaily()
         db.tasks().openTasks().forEach { scheduleTask(it) }
         db.events().upcoming(System.currentTimeMillis()).forEach { scheduleEvent(it) }
         db.selfControl().messages().forEach { scheduleFloating(it) }
@@ -123,6 +146,7 @@ class ReminderEngine(
         db.selfControl().messages().forEach { cancel(ReminderKind.FLOAT, it.id) }
         db.health().treatmentsWithReminder().forEach { cancel(ReminderKind.TREATMENT, it.id) }
         db.videos().withReviewDate().forEach { cancel(ReminderKind.VIDEO, it.id) }
+        cancel(ReminderKind.WORRY, 0); cancel(ReminderKind.EVENING, 0)
     }
 
     /* --------------------------------- Arbitrage --------------------------------- */
@@ -139,9 +163,11 @@ class ReminderEngine(
         val s = settings.value
         if (kind == ReminderKind.TREATMENT) return Gate.Deliver // rappel critique configuré localement
         if (kind == ReminderKind.EVENT) return if (s.isPaused(now)) Gate.Drop("mode Pause") else Gate.Deliver
-        if (s.isPaused(now)) return if (kind == ReminderKind.FLOAT) Gate.Drop("mode Pause") else Gate.Defer(s.pauseUntil + 60_000, "mode Pause")
+        // Message flottant et invitations quotidiennes : sans intérêt plus tard, ils sont abandonnés plutôt que reportés.
+        val dropInstead = kind == ReminderKind.FLOAT || kind == ReminderKind.WORRY || kind == ReminderKind.EVENING
+        if (s.isPaused(now)) return if (dropInstead) Gate.Drop("mode Pause") else Gate.Defer(s.pauseUntil + 60_000, "mode Pause")
         if (s.inQuietHours(Dates.minutesOfDay(now))) {
-            if (kind == ReminderKind.FLOAT) return Gate.Drop("heures silencieuses")
+            if (dropInstead) return Gate.Drop("heures silencieuses")
             val today = Dates.today()
             val endToday = Dates.at(today, s.quietEndMin)
             return Gate.Defer(if (endToday > now) endToday else Dates.at(today.plusDays(1), s.quietEndMin), "heures silencieuses")
@@ -179,6 +205,16 @@ class ReminderEngine(
                 return
             }
         }
+        if (kind == ReminderKind.WORRY && db.selfControl().pendingCount(BrainDump.SOUCI_CONTEXT) == 0) {
+            log(kind, id, "aucun souci en attente : pas de rappel", DeliveryOutcome.IGNORE)
+            rescheduleRecurring(kind, id)
+            return
+        }
+        if (kind == ReminderKind.EVENING && db.checkIns().day(Dates.todayEpoch())?.closed == true) {
+            log(kind, id, "journée déjà close : pas d'invitation", DeliveryOutcome.IGNORE)
+            rescheduleRecurring(kind, id)
+            return
+        }
         when (val g = gate(kind, now)) {
             is Gate.Drop -> {
                 log(kind, id, "non affiché (${g.reason})", DeliveryOutcome.IGNORE)
@@ -204,6 +240,7 @@ class ReminderEngine(
         when (kind) {
             ReminderKind.FLOAT -> db.selfControl().message(id)?.let { scheduleFloating(it) }
             ReminderKind.TREATMENT -> db.health().treatmentsWithReminder().firstOrNull { it.id == id }?.let { scheduleTreatment(it) }
+            ReminderKind.WORRY, ReminderKind.EVENING -> scheduleDaily()
             else -> Unit
         }
     }
@@ -258,6 +295,23 @@ class ReminderEngine(
                 val t = db.health().treatmentsWithReminder().firstOrNull { it.id == id } ?: return
                 // Texte neutre : aucune donnée de santé sur l'écran verrouillé.
                 notifier.post(nid, notifier.builder(Channels.CRITIQUES, "Rappel personnel", "Rappel configuré : ${t.name}").setContentIntent(notifier.openAppIntent("health", nid)))
+            }
+            ReminderKind.WORRY -> {
+                val n = db.selfControl().pendingCount(BrainDump.SOUCI_CONTEXT)
+                val minutes = settings.value.worryDurationMin
+                val text = (if (n == 1) "1 souci noté vous attend." else "$n soucis notés vous attendent.") +
+                    " Relisez-les pendant $minutes minutes, puis refermez le carnet jusqu'à demain."
+                val b = notifier.builder(Channels.RAPPELS, "Moment soucis", text).setContentIntent(notifier.openAppIntent("worries", nid))
+                if (notifier.post(nid, b)) countDelivery(false)
+                log(kind, id, "moment soucis proposé ($n)", DeliveryOutcome.NOTIFICATION)
+            }
+            ReminderKind.EVENING -> {
+                val b = notifier.builder(Channels.RAPPELS, "Avant de clore la journée", "Deux minutes pour vider votre tête : tout ce qui traîne, sans trier. Ensuite, clore la journée.")
+                    .setContentIntent(notifier.openAppIntent("braindump", nid))
+                    .addAction(NotificationCompat.Action(0, "Vider ma tête", notifier.openAppIntent("braindump", nid + 1)))
+                    .addAction(NotificationCompat.Action(0, "Clore la journée", notifier.openAppIntent("today?close=true", nid + 2)))
+                if (notifier.post(nid, b)) countDelivery(false)
+                log(kind, id, "invitation du soir au vide-tête", DeliveryOutcome.NOTIFICATION)
             }
             ReminderKind.FLOAT -> {
                 val m = db.selfControl().message(id) ?: return

@@ -298,7 +298,7 @@ fun JournalScreen(nav: NavController) {
                 if (entries.isEmpty()) EmptyHint("Aucune entrée.")
                 entries.forEach { j ->
                     SectionCard(Dates.formatDateTime(j.at), modifier = Modifier.clickable { nav.go("journal/${j.id}") }, trailing = {
-                        j.success?.let { Pill(if (it) "Réussite" else "Écart") }
+                        j.success?.let { Pill(if (!it) "Écart" else if (j.context == fr.mycopilot.app.domain.BrainDump.SOUCI_CONTEXT) "Apaisé" else "Réussite") }
                     }) {
                         val line = listOf(j.context, j.emotion, j.tension?.let { "tension $it/10" } ?: "").filter { it.isNotBlank() }.joinToString(" · ")
                         if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall)

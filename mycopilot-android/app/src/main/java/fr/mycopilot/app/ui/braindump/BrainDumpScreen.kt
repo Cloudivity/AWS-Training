@@ -205,7 +205,7 @@ object BrainDumpActions {
             DumpKind.SOUCI -> {
                 val id = db.selfControl().upsertJournal(JournalEntity(kind = JournalKind.COACHING, context = SOUCI_CONTEXT, note = text))
                 done()
-                Outcome(DumpKind.SOUCI.label, "Souci posé dans le journal privé : plus besoin de le garder en tête") {
+                Outcome(DumpKind.SOUCI.label, "Souci posé : vous le relirez au moment soucis") {
                     db.selfControl().journal(id)?.let { db.selfControl().deleteJournal(it) }
                     restore()
                 }
@@ -227,7 +227,7 @@ object BrainDumpActions {
     suspend fun prioritize(c: AppContainer, ids: Collection<Long>, today: LocalDate = Dates.today()): Int =
         ids.count { id -> c.db.tasks().get(id)?.let { c.tasks.save(it.copy(priorityDay = today.toEpochDay())); true } ?: false }
 
-    const val SOUCI_CONTEXT = "Souci (vide-tête)"
+    const val SOUCI_CONTEXT = BrainDump.SOUCI_CONTEXT
 }
 
 private const val PREFS = "braindump"

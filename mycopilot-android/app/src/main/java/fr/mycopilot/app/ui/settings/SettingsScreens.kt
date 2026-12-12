@@ -95,6 +95,14 @@ fun SettingsScreen(nav: NavController) {
                 }
                 Text("Notifications maximum par jour", style = MaterialTheme.typography.labelLarge)
                 ChoiceChips(listOf(3, 5, 10, 20), s.maxNotificationsPerDay, { "$it" }) { v -> v?.let { n -> update({ it.copy(maxNotificationsPerDay = n) }) } }
+                LabeledSwitch("Moment soucis quotidien", s.worryEnabled, "Relire les soucis posés dans le vide-tête, à heure fixe, s'il y en a.") { on ->
+                    update({ it.copy(worryEnabled = on) }, true)
+                }
+                if (s.worryEnabled) TimeButton("Moment soucis à", s.worryMin) { m -> m?.let { v -> update({ it.copy(worryMin = v) }, true) } }
+                LabeledSwitch("Invitation du soir à vider sa tête", s.eveningDumpEnabled, "Avant de clore la journée ; rien si elle est déjà close.") { on ->
+                    update({ it.copy(eveningDumpEnabled = on) }, true)
+                }
+                if (s.eveningDumpEnabled) TimeButton("Invitation à", s.eveningDumpMin) { m -> m?.let { v -> update({ it.copy(eveningDumpMin = v) }, true) } }
                 Text("Seuil indicatif de fatigue (non médical)", style = MaterialTheme.typography.labelLarge)
                 ChoiceChips(listOf(6, 7, 8, 9), s.fatigueThreshold, { "$it/10" }) { v -> v?.let { n -> update({ it.copy(fatigueThreshold = n) }) } }
                 val paused = s.isPaused()

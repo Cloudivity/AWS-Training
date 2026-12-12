@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,6 +110,11 @@ fun TodayScreen(nav: NavController) {
     var showStuck by remember { mutableStateOf(false) }
     var plan by remember { mutableStateOf<DayPlan?>(null) }
     var showClose by remember { mutableStateOf(false) }
+    val worries by c.db.selfControl().observePendingCount(fr.mycopilot.app.domain.BrainDump.SOUCI_CONTEXT).collectAsStateWithLifecycle(0)
+    val closeRequest by c.closeDayRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(closeRequest) {
+        if (closeRequest) { showClose = true; c.closeDayRequest.value = false }
+    }
 
     fun saveDay(transform: (DayStateEntity) -> DayStateEntity) = scope.launch {
         val current = c.db.checkIns().day(todayEpoch) ?: DayStateEntity(todayEpoch, context)
@@ -237,7 +243,18 @@ fun TodayScreen(nav: NavController) {
                     if (dayState?.closed == true) {
                         Pill("Journée close")
                         dayState?.firstStepTomorrow?.takeIf { it.isNotBlank() }?.let { Text("Premier pas de demain : $it") }
-                    } else OutlinedButton(onClick = { showClose = true }) { Text("Clore la journée") }
+                    } else {
+                        if (worries > 0) Text(
+                            (if (worries == 1) "1 souci posé" else "$worries soucis posés") + " · moment soucis à ${Dates.formatTime(settings.worryMin)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.clickable { nav.go("worries") },
+                        )
+                        Text("Videz votre tête avant de clore : ce qui est écrit n'a plus besoin d'être retenu.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { nav.go("braindump") }) { Icon(Icons.Default.Psychology, null); Text("  Vider ma tête") }
+                            OutlinedButton(onClick = { showClose = true }) { Text("Clore la journée") }
+                        }
+                    }
                 }
             }
             Text(" ", modifier = Modifier.padding(bottom = 64.dp))

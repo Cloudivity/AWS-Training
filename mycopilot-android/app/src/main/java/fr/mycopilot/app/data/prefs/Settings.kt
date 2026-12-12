@@ -55,6 +55,13 @@ data class AppSettings(
     val focusSound: Boolean = false,
     val historyRetentionDays: Int = 180,
     val theme: String = "SYSTEME",
+    /** Moment soucis : relire chaque jour, à heure fixe, les soucis posés dans le vide-tête. */
+    val worryEnabled: Boolean = true,
+    val worryMin: Int = 18 * 60,
+    val worryDurationMin: Int = 15,
+    /** Invitation du soir à vider sa tête avant de clore la journée. */
+    val eveningDumpEnabled: Boolean = true,
+    val eveningDumpMin: Int = 20 * 60 + 30,
 ) {
     fun focusConfig(): FocusConfig = FocusConfig(
         focusMin = focusMin, shortBreakMin = shortBreakMin, longBreakMin = longBreakMin,
@@ -117,6 +124,8 @@ class SettingsStore(context: Context) {
         put("cycles", s.cycles); put("autoStartNext", s.autoStartNext)
         put("focusVibrate", s.focusVibrate); put("focusSound", s.focusSound)
         put("historyRetentionDays", s.historyRetentionDays); put("theme", s.theme)
+        put("worryEnabled", s.worryEnabled); put("worryMin", s.worryMin); put("worryDurationMin", s.worryDurationMin)
+        put("eveningDumpEnabled", s.eveningDumpEnabled); put("eveningDumpMin", s.eveningDumpMin)
     }.toString()
 
     private fun fromJson(json: String): AppSettings {
@@ -151,6 +160,11 @@ class SettingsStore(context: Context) {
             focusVibrate = o.optBoolean("focusVibrate", d.focusVibrate), focusSound = o.optBoolean("focusSound", d.focusSound),
             historyRetentionDays = o.optInt("historyRetentionDays", d.historyRetentionDays),
             theme = o.optString("theme", d.theme),
+            worryEnabled = o.optBoolean("worryEnabled", d.worryEnabled),
+            worryMin = o.optInt("worryMin", d.worryMin),
+            worryDurationMin = o.optInt("worryDurationMin", d.worryDurationMin),
+            eveningDumpEnabled = o.optBoolean("eveningDumpEnabled", d.eveningDumpEnabled),
+            eveningDumpMin = o.optInt("eveningDumpMin", d.eveningDumpMin),
         )
     }
 }

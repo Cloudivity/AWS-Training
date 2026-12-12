@@ -32,6 +32,9 @@ data class DumpSuggestion(
 data class DumpPrompt(val theme: String, val question: String)
 
 object BrainDump {
+    /** Contexte des entrées de journal créées comme « souci » : relues pendant le moment soucis. */
+    const val SOUCI_CONTEXT = "Souci (vide-tête)"
+
 
     val prompts = listOf(
         DumpPrompt("Travail", "Un mail, un dossier, une réunion à préparer ?"),

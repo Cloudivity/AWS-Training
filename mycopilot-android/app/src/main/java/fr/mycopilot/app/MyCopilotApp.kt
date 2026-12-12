@@ -50,6 +50,9 @@ class AppContainer(app: Application) {
     val sensitiveLock = UnlockSession { settings.value.lockSensitive to 5 }
 
     val incoming = MutableStateFlow<IncomingAction?>(null)
+
+    /** Demande d'ouverture du bilan « Clore la journée » (depuis l'invitation du soir). */
+    val closeDayRequest = MutableStateFlow(false)
 }
 
 class MyCopilotApp : Application() {

@@ -128,4 +128,37 @@ class BackgroundFlowsTest {
         assertTrue(shadowOf(nm).activeNotifications.none { it.id == 8000 + id.toInt() })
         assertEquals(0, c.db.selfControl().message(id)!!.shownCount)
     }
+
+    @Test
+    fun worryMomentOnlyWhenWorriesArePendingAndEveningInvitationBeforeClosing() = runBlocking {
+        val nm = app.getSystemService(NotificationManager::class.java)
+        val worryId = ReminderKind.WORRY.code * 10_000_000
+        val eveningId = ReminderKind.EVENING.code * 10_000_000
+
+        // Rien à relire : pas de sollicitation.
+        c.reminders.fire(ReminderKind.WORRY, 0, deferred = false)
+        assertTrue(shadowOf(nm).activeNotifications.none { it.id == worryId })
+
+        c.db.selfControl().upsertJournal(
+            fr.mycopilot.app.data.db.JournalEntity(kind = fr.mycopilot.app.data.db.JournalKind.COACHING, context = fr.mycopilot.app.domain.BrainDump.SOUCI_CONTEXT, note = "Le contrôle technique"),
+        )
+        c.reminders.fire(ReminderKind.WORRY, 0, deferred = false)
+        val worry = shadowOf(nm).activeNotifications.first { it.id == worryId }
+        assertTrue(worry.notification.extras.getCharSequence("android.text").toString().startsWith("1 souci noté"))
+
+        // Invitation du soir avec ses deux actions, sauf si la journée est déjà close.
+        c.reminders.fire(ReminderKind.EVENING, 0, deferred = false)
+        val evening = shadowOf(nm).activeNotifications.first { it.id == eveningId }
+        assertEquals(listOf("Vider ma tête", "Clore la journée"), evening.notification.actions.map { it.title.toString() })
+        nm.cancelAll()
+        val today = Dates.todayEpoch()
+        c.db.checkIns().upsertDay(fr.mycopilot.app.data.db.DayStateEntity(today, fr.mycopilot.app.data.db.DayContext.entries.first(), closed = true))
+        c.reminders.fire(ReminderKind.EVENING, 0, deferred = false)
+        assertTrue(shadowOf(nm).activeNotifications.none { it.id == eveningId })
+
+        // En heures silencieuses, l'invitation est abandonnée (pas reportée au lendemain matin).
+        c.settings.update { it.copy(quietStartMin = 0, quietEndMin = 24 * 60 - 1) }
+        assertTrue(c.reminders.gate(ReminderKind.EVENING, System.currentTimeMillis()) is Gate.Drop)
+        assertTrue(c.reminders.gate(ReminderKind.TASK, System.currentTimeMillis()) is Gate.Defer)
+    }
 }

@@ -196,6 +196,9 @@ interface SelfControlDao {
     fun searchJournal(kind: JournalKind, q: String): Flow<List<JournalEntity>>
     @Query("SELECT * FROM journal WHERE at >= :from ORDER BY at") fun observeJournalSince(from: Long): Flow<List<JournalEntity>>
     @Query("SELECT * FROM journal WHERE id = :id") suspend fun journal(id: Long): JournalEntity?
+    @Query("SELECT * FROM journal WHERE context = :context ORDER BY at DESC") fun observeJournalByContext(context: String): Flow<List<JournalEntity>>
+    @Query("SELECT COUNT(*) FROM journal WHERE context = :context AND success IS NULL") suspend fun pendingCount(context: String): Int
+    @Query("SELECT COUNT(*) FROM journal WHERE context = :context AND success IS NULL") fun observePendingCount(context: String): Flow<Int>
     @Upsert suspend fun upsertJournal(j: JournalEntity): Long
     @Delete suspend fun deleteJournal(j: JournalEntity)
 

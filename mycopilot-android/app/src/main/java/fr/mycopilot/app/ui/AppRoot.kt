@@ -145,7 +145,10 @@ private fun MainNav(container: AppContainer) {
 
     LaunchedEffect(incoming) {
         when (val a = incoming) {
-            is IncomingAction.Navigate -> nav.go(a.route)
+            is IncomingAction.Navigate -> if (a.route == "today?close=true") {
+                container.closeDayRequest.value = true
+                nav.go("today")
+            } else nav.go(a.route)
             is IncomingAction.Shared -> nav.go("share")
             null -> Unit
         }
@@ -204,6 +207,7 @@ private fun MainNav(container: AppContainer) {
                 composable("search") { SearchScreen(nav) }
                 composable("settings") { SettingsScreen(nav) }
                 composable("activity") { ActivityLogScreen(nav) }
+                composable("worries") { fr.mycopilot.app.ui.selfcontrol.WorriesScreen(nav) }
                 composable("backup") { fr.mycopilot.app.ui.settings.BackupScreen(nav) }
 
                 composable("tasks") { TaskListScreen(nav) }
