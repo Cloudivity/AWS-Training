@@ -20,7 +20,7 @@ npm test         # scénarios de recette A1 à A8
 ## MY COPILOT — application Android
 
 Application Android (Kotlin, Jetpack Compose) issue du cahier des spécifications fonctionnelles MY COPILOT v1.1 :
-tâches, **vide-tête TDAH à la voix** (dictée continue, moment soucis), **widgets** vide-tête, tâches du jour et moment soucis, **aide au démarrage** (démarreur, mode
+tâches, **vide-tête TDAH à la voix** (dictée continue, moment soucis), **widgets** vide-tête et tâches du jour (2 × 2), moment soucis, **aide au démarrage** (démarreur, mode
 brouillard « une chose à la fois », menu d'activités, prévu / vécu, lancement en un geste, « où en étais-je ? »), agenda (et agendas Google/Outlook du téléphone),
 focus/Pomodoro, NeuroCompass, SelfControl, messages flottants (jours, plages horaires, notification), sauvegarde
 chiffrée, projets,

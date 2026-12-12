@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import fr.mycopilot.app.AppContainer
@@ -170,14 +171,26 @@ class TasksWidgetProvider : DataWidgetProvider() {
     override suspend fun build(ctx: Context, c: AppContainer, manager: AppWidgetManager, id: Int): RemoteViews {
         val items = WidgetContent.tasks(c.db.tasks().openTasks(), Dates.todayEpoch(), c.settings.value.lockSensitive)
         val undo = WidgetUndo.read(ctx)?.takeIf { System.currentTimeMillis() - it.at < HomeWidgets.UNDO_WINDOW_MS }
-        val height = manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)?.takeIf { it > 0 } ?: 250
-        val rows = rowsFor(height, undo != null)
+        // Taille réelle en mode portrait (largeur minimale, hauteur maximale) ; 2 × 2 par défaut.
+        val options = manager.getAppWidgetOptions(id)
+        val width = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)?.takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
+        val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)?.takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP
+        val compact = isCompact(width)
+        val rows = rowsFor(height, undo != null, compact)
         return RemoteViews(ctx.packageName, R.layout.widget_tasks).apply {
             setOnClickPendingIntent(R.id.w_tasks_title, HomeWidgets.open(ctx, "today"))
             setOnClickPendingIntent(R.id.w_tasks_add, HomeWidgets.open(ctx, "task/0"))
             setOnClickPendingIntent(R.id.w_tasks_fog, HomeWidgets.open(ctx, "fog"))
             setOnClickPendingIntent(R.id.w_tasks_more, HomeWidgets.open(ctx, "today"))
             setTextViewText(R.id.w_tasks_count, if (items.isEmpty()) "" else items.size.toString())
+            if (compact) {
+                // 2 × 2 : titre plus petit, ronds à cocher alignés sur le titre, sans compteur ni lien brouillard (sauf liste vide).
+                setTextViewTextSize(R.id.w_tasks_title, TypedValue.COMPLEX_UNIT_SP, 14f)
+                setViewPadding(R.id.w_tasks_root, dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
+                setViewPadding(R.id.w_tasks_title, dp(ctx, 8), 0, 0, 0)
+                setViewVisibility(R.id.w_tasks_count, View.GONE)
+                setViewVisibility(R.id.w_tasks_fog, if (items.isEmpty()) View.VISIBLE else View.GONE)
+            }
 
             if (undo != null) {
                 setViewVisibility(R.id.w_tasks_undo, View.VISIBLE)
@@ -188,12 +201,14 @@ class TasksWidgetProvider : DataWidgetProvider() {
 
             removeAllViews(R.id.w_tasks_list)
             items.take(rows).forEach { t ->
-                val row = RemoteViews(ctx.packageName, R.layout.widget_task_row).apply {
+                val row = RemoteViews(ctx.packageName, if (compact) R.layout.widget_task_row_compact else R.layout.widget_task_row).apply {
                     setTextViewText(R.id.w_row_title, t.title)
                     setTextViewText(R.id.w_row_detail, t.detail)
                     setOnClickPendingIntent(R.id.w_row_open, HomeWidgets.open(ctx, "task/${t.id}"))
-                    setContentDescription(R.id.w_row_start, "Commencer : ${t.title}")
-                    setOnClickPendingIntent(R.id.w_row_start, HomeWidgets.startTask(ctx, t.id))
+                    if (!compact) {
+                        setContentDescription(R.id.w_row_start, "Commencer : ${t.title}")
+                        setOnClickPendingIntent(R.id.w_row_start, HomeWidgets.startTask(ctx, t.id))
+                    }
                     setContentDescription(R.id.w_row_done, "Terminer : ${t.title}")
                     setOnClickPendingIntent(R.id.w_row_done, HomeWidgets.taskAction(ctx, HomeWidgets.ACTION_DONE, t.id))
                 }
@@ -201,7 +216,10 @@ class TasksWidgetProvider : DataWidgetProvider() {
             }
             if (items.isEmpty()) {
                 setViewVisibility(R.id.w_tasks_empty, View.VISIBLE)
-                setTextViewText(R.id.w_tasks_empty, "Rien d'urgent aujourd'hui. Envie d'une petite chose ? « Une chose à la fois » choisit pour vous.")
+                setTextViewText(
+                    R.id.w_tasks_empty,
+                    if (compact) "Rien d'urgent aujourd'hui." else "Rien d'urgent aujourd'hui. Envie d'une petite chose ? « Une chose à la fois » choisit pour vous.",
+                )
             } else setViewVisibility(R.id.w_tasks_empty, View.GONE)
             val hidden = items.size - rows
             setTextViewText(R.id.w_tasks_more, if (hidden > 0) "+$hidden · Tout voir" else "Tout voir")
@@ -218,8 +236,23 @@ class TasksWidgetProvider : DataWidgetProvider() {
     }
 
     companion object {
-        /** Nombre de lignes qui tiennent : en-tête et pied de 92 dp, bandeau « Annuler » de 40 dp, 48 dp par tâche. */
-        fun rowsFor(heightDp: Int, undoShown: Boolean): Int = ((heightDp - 92 - (if (undoShown) 40 else 0)) / 48).coerceIn(1, 8)
+        /** Taille par défaut (2 × 2) quand le lanceur ne la donne pas. */
+        const val DEFAULT_WIDTH_DP = 150
+        const val DEFAULT_HEIGHT_DP = 180
+
+        /** En dessous de 220 dp de large (2 colonnes), lignes compactes : rond à cocher et titre, sans ▶. */
+        fun isCompact(widthDp: Int): Boolean = widthDp < 220
+
+        /**
+         * Nombre de lignes qui tiennent : en-tête et pied de 92 dp (84 en compact), bandeau « Annuler » de 40 dp
+         * (36 en compact), 48 dp par tâche (40 en compact).
+         */
+        fun rowsFor(heightDp: Int, undoShown: Boolean, compact: Boolean = false): Int {
+            val fixed = (if (compact) 84 else 92) + (if (undoShown) (if (compact) 36 else 40) else 0)
+            return ((heightDp - fixed) / (if (compact) 40 else 48)).coerceIn(1, 8)
+        }
+
+        private fun dp(ctx: Context, v: Int): Int = (v * ctx.resources.displayMetrics.density).toInt()
 
         suspend fun complete(ctx: Context, taskId: Long) {
             val c = HomeWidgets.container(ctx)

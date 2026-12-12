@@ -58,7 +58,7 @@ object WidgetContent {
     }
 
     fun brainDumpLine(pending: Int): String = when (pending) {
-        0 -> "Rien à trier : la tête est vide"
+        0 -> "Rien à trier"
         1 -> "1 élément à trier"
         else -> "$pending éléments à trier"
     }

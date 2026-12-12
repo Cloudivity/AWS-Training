@@ -3,6 +3,7 @@ package fr.mycopilot.app.widget
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -81,6 +82,25 @@ class HomeWidgetsTest {
     private fun rowTitles(id: Int) = rows(id).let { list -> (0 until list.childCount).map { list.getChildAt(it).text(R.id.w_row_title) } }
     private fun route(i: Intent?) = i?.getStringExtra(MainActivity.EXTRA_ROUTE)
 
+    /** Widget élargi à 4 × 3 par l'utilisateur (sans options, le lanceur le pose en 2 × 2). */
+    private fun widen(id: Int) {
+        // D'abord le premier rendu (2 × 2), pour qu'il ne passe pas après l'élargissement.
+        waitFor("premier rendu") { rows(id).childCount > 0 }
+        manager.updateAppWidgetOptions(
+            id,
+            Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 250)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 250)
+            },
+        )
+        waitFor("widget élargi") {
+            runBlocking { HomeWidgets.refreshAll(app) }
+            shadowManager.getViewFor(id).let { it.shown(R.id.w_tasks_count) && it.text(R.id.w_tasks_count).isNotEmpty() }
+        }
+    }
+
     @Test
     fun tasksWidgetShowsTodayMasksPrivateTasksAndChecksOffWithUndo() {
         val today = Dates.todayEpoch()
@@ -93,6 +113,7 @@ class HomeWidgetsTest {
             )
         }
         val id = shadowManager.createWidget(TasksWidgetProvider::class.java, R.layout.widget_tasks)
+        widen(id)
         waitFor("trois tâches du jour") { rowTitles(id).size == 3 }
         // La tâche santé est masquée ; la tâche sans date n'est pas « du jour ».
         assertEquals(listOf("Rapport mensuel", "Tâche privée (Santé)", "Arroser les plantes"), rowTitles(id))
@@ -132,6 +153,40 @@ class HomeWidgetsTest {
     }
 
     @Test
+    fun tasksWidgetIsCompactAtTwoByTwo() {
+        val today = Dates.todayEpoch()
+        val ids = runBlocking {
+            listOf(
+                c.db.tasks().upsert(TaskEntity(title = "Rapport mensuel", priorityDay = today)),
+                c.db.tasks().upsert(TaskEntity(title = "Appeler la banque", dueDate = today - 1)),
+                c.db.tasks().upsert(TaskEntity(title = "Arroser les plantes", dueDate = today)),
+            )
+        }
+        // Posé sans options : 2 × 2, deux tâches, rond à cocher à gauche, pas de ▶ ni de compteur.
+        val id = shadowManager.createWidget(TasksWidgetProvider::class.java, R.layout.widget_tasks)
+        waitFor("deux tâches") { rowTitles(id).size == 2 }
+        assertEquals(listOf("Rapport mensuel", "Appeler la banque"), rowTitles(id))
+        val view = shadowManager.getViewFor(id)
+        val row = rows(id).getChildAt(0)
+        assertNull(row.findViewById<View?>(R.id.w_row_start))
+        assertEquals("Terminer : Rapport mensuel", row.findViewById<View>(R.id.w_row_done).contentDescription)
+        assertTrue(!view.shown(R.id.w_tasks_count) && !view.shown(R.id.w_tasks_fog))
+        assertEquals("+1 · Tout voir", view.text(R.id.w_tasks_more))
+
+        // Cocher depuis le petit widget : la tâche suivante prend la place.
+        row.findViewById<View>(R.id.w_row_done).performClick()
+        waitFor("tâche cochée") { runBlocking { c.db.tasks().get(ids[0])!!.status == TaskStatus.TERMINEE } && shadowManager.getViewFor(id).shown(R.id.w_tasks_undo) }
+        // Avec le bandeau « Annuler », une seule ligne tient en 2 × 2.
+        assertEquals(listOf("Appeler la banque"), rowTitles(id))
+        assertEquals("+1 · Tout voir", shadowManager.getViewFor(id).text(R.id.w_tasks_more))
+
+        // Élargi, le widget repasse en lignes complètes avec ▶.
+        widen(id)
+        waitFor("lignes complètes") { rows(id).childCount > 0 && rows(id).getChildAt(0).findViewById<View?>(R.id.w_row_start) != null }
+        assertEquals(listOf("Appeler la banque", "Arroser les plantes"), rowTitles(id))
+    }
+
+    @Test
     fun startFromTheTasksWidgetRunsTheTimerAndOpensTheKit() {
         val taskId = runBlocking {
             c.db.tasks().upsert(TaskEntity(title = "Déclaration d'impôts", priorityDay = Dates.todayEpoch(), estimateMin = 20)).also {
@@ -139,7 +194,9 @@ class HomeWidgetsTest {
             }
         }
         val id = shadowManager.createWidget(TasksWidgetProvider::class.java, R.layout.widget_tasks)
-        waitFor("tâche affichée") { rowTitles(id) == listOf("Déclaration d'impôts") }
+        widen(id)
+        waitFor("bouton ▶") { rows(id).childCount == 1 && rows(id).getChildAt(0).findViewById<View>(R.id.w_row_start) != null }
+        assertEquals(listOf("Déclaration d'impôts"), rowTitles(id))
         rows(id).getChildAt(0).findViewById<View>(R.id.w_row_start).performClick()
         val start = shadowOf(app).nextStartedActivity
         assertEquals(MainActivity.ACTION_START_TASK, start.action)

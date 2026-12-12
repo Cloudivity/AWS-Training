@@ -5,4 +5,5 @@
     <color name="widget_text_secondary">#C4C6CF</color>
     <color name="widget_accent">#A8C8FF</color>
     <color name="widget_chip">#2C3A4D</color>
+    <color name="widget_on_accent">#0B1D36</color>
 </resources>

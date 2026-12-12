@@ -164,12 +164,13 @@ voix haute, demander « Comment c'était ? »).
 
 ## Widgets de l'écran d'accueil
 
-Appui long sur l'écran d'accueil › *Widgets* › MY COPILOT. Quatre widgets, redimensionnables, en mode clair ou sombre :
+Appui long sur l'écran d'accueil › *Widgets* › MY COPILOT. Quatre widgets, redimensionnables, en mode clair ou sombre.
+**Vide-tête** et **Tâches du jour** se posent en **2 × 2** (on peut les agrandir) ; Moment soucis en 3 × 2 :
 
 | Widget | Ce qu'il montre | En un geste |
 |---|---|---|
-| **Vide-tête** | Le nombre d'éléments qui restent à trier | **Dicter** (dictée continue immédiate), **Écrire**, **Trier (N)** : le vide-tête s'ouvre directement sur le tri, un élément à la fois |
-| **Tâches du jour** | Priorités du jour, échéances dépassées ou du jour, tâches en cours et tâches avec un point de reprise (« ↪ prochaine étape ») ; plus de lignes quand le widget est plus haut | Appui sur une tâche : sa fiche. **▶** : la tâche passe en cours, le minuteur démarre et le kit de lancement s'ouvre. **✓** : cochée sans ouvrir l'application, avec **Annuler** pendant 10 minutes (une tâche récurrente retrouve aussi son occurrence suivante). **＋** : nouvelle tâche. **Une chose à la fois** : mode brouillard |
+| **Vide-tête** (2 × 2) | Le nombre d'éléments qui restent à trier | Grand bouton **Dicter** (dictée continue immédiate), **Écrire**, **Trier (N)** : le vide-tête s'ouvre directement sur le tri, un élément à la fois |
+| **Tâches du jour** (2 × 2) | Priorités du jour, échéances dépassées ou du jour, tâches en cours et tâches avec un point de reprise (« ↪ prochaine étape ») ; 2 tâches en 2 × 2, plus de lignes quand le widget est plus haut | Appui sur une tâche : sa fiche. **◯** (à gauche en 2 × 2) ou **✓** : cochée sans ouvrir l'application, avec **Annuler** pendant 10 minutes (une tâche récurrente retrouve aussi son occurrence suivante). **▶** (widget élargi à 3 colonnes ou plus, ou depuis la fiche) : la tâche passe en cours, le minuteur démarre et le kit de lancement s'ouvre. **＋** : nouvelle tâche. **Une chose à la fois** : mode brouillard (en 2 × 2, proposé quand la liste est vide) |
 | **Moment soucis** | Le nombre de soucis en attente et l'heure de relecture (« c'est le moment » pendant le moment soucis) | **Poser** ou **Dicter** un souci : écran en écriture seule, sans déverrouiller le journal ; « Terminé » ramène à l'écran d'accueil. **Relire (N)** : le moment soucis (journal protégé) |
 | Capture rapide | — | Capturer, dicter une commande, vider ma tête, focus, STOP |
 

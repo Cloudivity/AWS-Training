@@ -59,12 +59,18 @@ class WidgetContentTest {
 
     @Test
     fun brainDumpLineAndRowsThatFit() {
-        assertEquals("Rien à trier : la tête est vide", WidgetContent.brainDumpLine(0))
+        assertEquals("Rien à trier", WidgetContent.brainDumpLine(0))
         assertEquals("1 élément à trier", WidgetContent.brainDumpLine(1))
         assertEquals("4 éléments à trier", WidgetContent.brainDumpLine(4))
         assertEquals(1, TasksWidgetProvider.rowsFor(110, undoShown = false))
         assertEquals(3, TasksWidgetProvider.rowsFor(250, undoShown = false))
         assertEquals(2, TasksWidgetProvider.rowsFor(250, undoShown = true))
         assertEquals(8, TasksWidgetProvider.rowsFor(2_000, undoShown = false))
+        // 2 × 2 : lignes compactes.
+        assertTrue(TasksWidgetProvider.isCompact(TasksWidgetProvider.DEFAULT_WIDTH_DP))
+        assertFalse(TasksWidgetProvider.isCompact(300))
+        assertEquals(2, TasksWidgetProvider.rowsFor(180, undoShown = false, compact = true))
+        assertEquals(1, TasksWidgetProvider.rowsFor(180, undoShown = true, compact = true))
+        assertEquals(3, TasksWidgetProvider.rowsFor(220, undoShown = false, compact = true))
     }
 }

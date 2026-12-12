@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget « Vide-tête » : dicter ou écrire tout de suite, et voir ce qu'il reste à trier. -->
+<!-- Widget « Vide-tête » (2 × 2) : dicter tout de suite, écrire, et trier ce qu'il reste. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_bd_root"
     android:layout_width="match_parent"
@@ -7,15 +7,15 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="12dp">
-    <TextView android:id="@+id/w_bd_title" style="@style/WidgetTitle" android:text="@string/widget_braindump_title" />
-    <TextView android:id="@+id/w_bd_status" style="@style/WidgetStatus" android:text="@string/widget_braindump_hint" />
+    android:padding="10dp">
+    <TextView android:id="@+id/w_bd_title" style="@style/WidgetTitle" android:paddingStart="3dp" android:paddingEnd="3dp" android:textSize="15sp" android:text="@string/widget_braindump_title" />
+    <TextView android:id="@+id/w_bd_status" style="@style/WidgetStatus" android:paddingStart="3dp" android:paddingEnd="3dp" android:maxLines="1" android:textSize="12sp" android:text="@string/widget_braindump_hint" />
+    <TextView android:id="@+id/w_bd_voice" style="@style/WidgetChipPrimary" android:layout_marginTop="8dp" android:text="@string/widget_dictate" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
-        <TextView android:id="@+id/w_bd_voice" style="@style/WidgetChip" android:text="@string/widget_dictate" />
         <TextView android:id="@+id/w_bd_write" style="@style/WidgetChip" android:text="@string/widget_write" />
         <TextView android:id="@+id/w_bd_sort" style="@style/WidgetChip" android:text="@string/widget_sort" />
     </LinearLayout>
