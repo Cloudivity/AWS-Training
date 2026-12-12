@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -110,13 +111,14 @@ fun InboxScreen(nav: NavController, startCapture: Boolean) {
     AppScreen(
         title = "Boîte de réception",
         actions = {
+            IconButton(onClick = { nav.go("braindump") }) { Icon(Icons.Default.Psychology, "Vide-tête") }
             MicButton("Dictée libre") { t -> scope.launch { c.db.captures().upsert(CaptureEntity(text = t, source = CaptureSource.VOIX, url = extractUrl(t))) } }
             IconButton(onClick = { nav.go("search") }) { Icon(Icons.Default.Search, "Rechercher") }
         },
         fab = { FloatingActionButton(onClick = { showCapture = true }) { Icon(Icons.Default.Add, "Capturer") } },
     ) { padding ->
         ScrollColumn(padding) {
-            if (items.isEmpty()) EmptyHint("Boîte vide. Capturez depuis le bouton +, le widget, la dictée ou le menu de partage Android.")
+            if (items.isEmpty()) EmptyHint("Boîte vide. Capturez depuis le bouton +, le widget, la dictée, le vide-tête ou le menu de partage Android.")
             items.forEach { cap ->
                 val suggestion = remember(cap.id) { VoiceCommandParser.parse(cap.text, ParserContext(today)).firstOrNull() }
                 SectionCard(modifier = Modifier.clickable { selected = cap }) {

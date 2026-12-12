@@ -20,8 +20,8 @@ npm test         # scénarios de recette A1 à A8
 ## MY COPILOT — application Android
 
 Application Android (Kotlin, Jetpack Compose) issue du cahier des spécifications fonctionnelles MY COPILOT v1.1 :
-tâches, agenda, focus/Pomodoro, NeuroCompass, SelfControl, messages flottants, projets, foyer, carnet santé et
-vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
+tâches, **vide-tête TDAH à la voix**, agenda, focus/Pomodoro, NeuroCompass, SelfControl, messages flottants, projets,
+foyer, carnet santé et vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
 AWS Skill Builder…) et de vos identifiants, chiffrés sur l'appareil.
 Le code et la documentation se trouvent dans [`mycopilot-android/`](mycopilot-android/README.md).
 

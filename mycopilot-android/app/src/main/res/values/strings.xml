@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MY COPILOT</string>
-    <string name="widget_description">Capture, dictée, focus et STOP en un geste</string>
+    <string name="widget_description">Capture, dictée, vide-tête, focus et STOP en un geste</string>
 </resources>

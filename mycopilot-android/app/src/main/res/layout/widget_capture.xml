@@ -9,6 +9,7 @@
     android:padding="4dp">
     <TextView android:id="@+id/w_capture" style="@style/WidgetButton" android:text="＋ Capturer" android:contentDescription="Capturer une idée ou une tâche" />
     <TextView android:id="@+id/w_voice" style="@style/WidgetButton" android:text="🎙 Dicter" android:contentDescription="Dicter une commande" />
+    <TextView android:id="@+id/w_braindump" style="@style/WidgetButton" android:text="🧠 Vider" android:contentDescription="Vider ma tête (dictée)" />
     <TextView android:id="@+id/w_focus" style="@style/WidgetButton" android:text="⏱ Focus" android:contentDescription="Ouvrir le minuteur" />
     <TextView android:id="@+id/w_stop" style="@style/WidgetButton" android:text="✋ STOP" android:contentDescription="Ouvrir l'exercice STOP" />
 </LinearLayout>

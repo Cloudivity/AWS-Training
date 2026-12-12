@@ -291,12 +291,12 @@ fun TextInputDialog(title: String, label: String, initial: String = "", confirmL
  * (VOICE-07). Aucun audio n'est conservé (VOICE-06). Coupée en mode professionnel confidentiel (VOICE-08).
  */
 @Composable
-fun rememberVoiceInput(prompt: String = "Parlez…", onText: (String) -> Unit): () -> Unit {
+fun rememberVoiceInput(prompt: String = "Parlez…", onNoResult: () -> Unit = {}, onText: (String) -> Unit): () -> Unit {
     val ctx = LocalContext.current
     val container = LocalContainer.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!text.isNullOrBlank()) onText(text)
+        if (!text.isNullOrBlank()) onText(text) else onNoResult()
     }
     return {
         val s = container.settings.value
@@ -318,7 +318,7 @@ fun rememberVoiceInput(prompt: String = "Parlez…", onText: (String) -> Unit): 
 
 @Composable
 fun MicButton(prompt: String = "Parlez…", onText: (String) -> Unit) {
-    val start = rememberVoiceInput(prompt, onText)
+    val start = rememberVoiceInput(prompt, onText = onText)
     IconButton(onClick = start) { Icon(Icons.Default.Mic, "Dicter") }
 }
 

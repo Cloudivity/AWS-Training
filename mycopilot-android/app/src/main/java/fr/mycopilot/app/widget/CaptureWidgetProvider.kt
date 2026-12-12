@@ -9,7 +9,7 @@ import android.widget.RemoteViews
 import fr.mycopilot.app.MainActivity
 import fr.mycopilot.app.R
 
-/** UX-02 / VOICE-01 / FLOAT-08 : widget Android de capture, dictée, focus et STOP. */
+/** UX-02 / VOICE-01 / FLOAT-08 : widget Android de capture, dictée, vide-tête, focus et STOP. */
 class CaptureWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
         val views = RemoteViews(ctx.packageName, R.layout.widget_capture)
@@ -22,6 +22,7 @@ class CaptureWidgetProvider : AppWidgetProvider() {
         bind(R.id.w_voice, MainActivity.ACTION_WIDGET_VOICE, 2)
         bind(R.id.w_focus, MainActivity.ACTION_WIDGET_FOCUS, 3)
         bind(R.id.w_stop, MainActivity.ACTION_WIDGET_STOP, 4)
+        bind(R.id.w_braindump, MainActivity.ACTION_BRAINDUMP, 5)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
 }

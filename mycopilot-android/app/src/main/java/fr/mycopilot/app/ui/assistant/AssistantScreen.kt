@@ -43,6 +43,7 @@ import fr.mycopilot.app.data.db.NoteKind
 import fr.mycopilot.app.data.db.ProjectEntity
 import fr.mycopilot.app.data.db.Space
 import fr.mycopilot.app.data.db.TaskEntity
+import fr.mycopilot.app.domain.BrainDumpProposal
 import fr.mycopilot.app.domain.CheckField
 import fr.mycopilot.app.domain.CheckInProposal
 import fr.mycopilot.app.domain.Dates
@@ -97,6 +98,7 @@ fun describe(p: Proposal): Pair<String, String> = when (p) {
     is DayModeProposal -> "Mode de journée" to (if (p.minimum) "Mode minimum" else p.context?.label ?: "")
     is VideoProposal -> "Vidéo" to "${p.titleHint.ifBlank { "Vidéo" }} → ${p.collection}"
     is InboxProposal -> "Boîte de réception" to p.text
+    is BrainDumpProposal -> "Vide-tête" to p.text.ifBlank { "Tout sortir de la tête, trier ensuite" }
 }
 
 fun dayLabel(d: DayOfWeek) = when (d) {
@@ -120,7 +122,14 @@ fun AssistantScreen(nav: NavController, startVoice: Boolean, initialText: String
 
     fun analyze() {
         proposals.clear()
-        proposals.addAll(VoiceCommandParser.parse(text, ParserContext(Dates.today(), projects.map { it.name })))
+        val parsed = VoiceCommandParser.parse(text, ParserContext(Dates.today(), projects.map { it.name }))
+        // « Vider ma tête » ouvre directement le vide-tête (simple navigation, rien n'est créé).
+        (parsed.singleOrNull() as? BrainDumpProposal)?.let { b ->
+            text = ""
+            nav.go(if (b.text.isBlank()) "braindump?voice=true" else "braindump?text=${enc(b.text)}")
+            return
+        }
+        proposals.addAll(parsed)
     }
 
     val voice = rememberVoiceInput("Que voulez-vous faire ?") { spoken -> text = spoken; analyze() }
@@ -158,6 +167,7 @@ fun AssistantScreen(nav: NavController, startVoice: Boolean, initialText: String
                     "Ajoute une idée au projet Citrix : vérifier les droits SQL",
                     "Tous les mardis et jeudis, rappelle-moi de laisser parler les autres à 9 h 30",
                     "J'ai parlé trop fort en réunion ; tension six",
+                    "Vider ma tête",
                 ).forEach { ex -> TextButton(onClick = { text = ex; analyze() }) { Text("« $ex »") } }
             }
             proposals.toList().forEachIndexed { index, p ->
@@ -335,6 +345,10 @@ private suspend fun apply(c: AppContainer, p: Proposal, nav: NavController): Str
         is InboxProposal -> {
             db.captures().upsert(CaptureEntity(text = p.text, source = CaptureSource.VOIX))
             "Rangé dans la boîte de réception"
+        }
+        is BrainDumpProposal -> {
+            nav.go(if (p.text.isBlank()) "braindump?voice=true" else "braindump?text=${enc(p.text)}")
+            "Vide-tête ouvert"
         }
     }
 }

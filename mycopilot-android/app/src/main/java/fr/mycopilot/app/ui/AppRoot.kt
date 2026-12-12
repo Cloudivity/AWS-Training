@@ -45,6 +45,7 @@ import fr.mycopilot.app.IncomingAction
 import fr.mycopilot.app.ui.agenda.AgendaScreen
 import fr.mycopilot.app.ui.agenda.EventEditScreen
 import fr.mycopilot.app.ui.assistant.AssistantScreen
+import fr.mycopilot.app.ui.braindump.BrainDumpScreen
 import fr.mycopilot.app.ui.components.LocalContainer
 import fr.mycopilot.app.ui.focus.FocusScreen
 import fr.mycopilot.app.ui.health.HealthScreen
@@ -192,6 +193,9 @@ private fun MainNav(container: AppContainer) {
                 composable("videos") { VideoLibraryScreen(nav) }
                 composable("review") { ReviewScreen(nav) }
 
+                composable("braindump?voice={voice}&text={text}", listOf(boolArg("voice"), strArg("text"))) {
+                    BrainDumpScreen(nav, it.bool("voice"), it.str("text"))
+                }
                 composable("assistant?voice={voice}&text={text}", listOf(boolArg("voice"), strArg("text"))) {
                     AssistantScreen(nav, it.bool("voice"), it.str("text"))
                 }
@@ -239,7 +243,9 @@ private fun MainNav(container: AppContainer) {
                 composable("blocker/{projectId}/{id}", listOf(longArg("projectId"), longArg("id"))) { BlockerEditScreen(nav, it.long("projectId"), it.long("id")) }
 
                 composable("agenda") { AgendaScreen(nav) }
-                composable("event/{id}?day={day}", listOf(longArg("id"), longArg("day", -1))) { EventEditScreen(nav, it.long("id"), it.long("day").takeIf { d -> d >= 0 }) }
+                composable("event/{id}?day={day}&title={title}&min={min}", listOf(longArg("id"), longArg("day", -1), strArg("title"), longArg("min", -1))) {
+                    EventEditScreen(nav, it.long("id"), it.long("day").takeIf { d -> d >= 0 }, it.str("title"), it.long("min").toInt().takeIf { m -> m >= 0 })
+                }
                 composable("notes") { NotesScreen(nav) }
                 composable("note/{id}?projectId={projectId}", listOf(longArg("id"), longArg("projectId"))) { NoteEditScreen(nav, it.long("id"), it.long("projectId").takeIf { p -> p > 0 }) }
 

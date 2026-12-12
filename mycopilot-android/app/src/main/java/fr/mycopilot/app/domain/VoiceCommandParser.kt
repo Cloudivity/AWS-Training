@@ -123,6 +123,13 @@ data class InboxProposal(
     override val warnings: List<String> = emptyList(),
 ) : Proposal
 
+/** « Vider ma tête » : ouvre le vide-tête, avec ce qui suit éventuellement les deux-points. */
+data class BrainDumpProposal(
+    val text: String,
+    override val reason: String = "« vider ma tête » : ouverture du vide-tête",
+    override val warnings: List<String> = emptyList(),
+) : Proposal
+
 data class ParserContext(
     val today: LocalDate,
     val projectNames: List<String> = emptyList(),
@@ -138,6 +145,7 @@ object VoiceCommandParser {
         val norm = FrenchText.normalize(text)
 
         // 1. Intentions qui portent sur l'ensemble de la dictée (elles peuvent contenir « ; »).
+        parseBrainDump(text, norm)?.let { return listOf(it) }
         parseVideo(text, norm, ctx)?.let { return listOf(it) }
         parseExpense(text, norm, ctx)?.let { return listOf(it) }
         parseJournal(text, norm)?.let { return listOf(it) }
@@ -161,6 +169,15 @@ object VoiceCommandParser {
         parseEvent(text, norm, ctx)?.let { return listOf(it) }
         parseTasks(text, norm, ctx)?.let { return it }
         return listOf(InboxProposal(FrenchText.capitalize(text)))
+    }
+
+    /* ------------------------------- Vide-tête ------------------------------- */
+
+    private val brainDump = rx("^(?:je veux |je voudrais |j'ai besoin de |il faut que je |on |lance |lancer |ouvre |ouvrir |demarre |demarrer |commence |commencer |faire )?(?:le |un |une |mon |ma |du )?(?:vider? (?:ma|la) tete|vide[- ]?tete|brain ?dump)\\b\\s*[:,.]?\\s*")
+
+    private fun parseBrainDump(text: String, norm: String): BrainDumpProposal? {
+        val m = brainDump.find(norm) ?: return null
+        return BrainDumpProposal(text.substring(m.range.last + 1).trim())
     }
 
     /* --------------------------------- Vidéo --------------------------------- */
@@ -444,7 +461,7 @@ object VoiceCommandParser {
 
     /* --------------------------------- Tâches --------------------------------- */
 
-    private val taskLead = rx("^(?:je dois|il faut que je|il faut|je veux|je voudrais|penser a|pense a|n'oublie pas de|ne pas oublier de|rappelle[- ]moi de|rappelle[- ]moi d'|a faire\\s*:?|ajoute(?:r)? (?:une )?tache\\s*:?|tache\\s*:?|nouvelle tache\\s*:?)\\s*")
+    private val taskLead = rx("^(?:je dois|il faut que je|il faut|il faudrait que je|il faudrait|faut que je|je devrais|je veux|je voudrais|penser a|pense a|n'oublie pas de|ne pas oublier de|rappelle[- ]moi de|rappelle[- ]moi d'|a faire\\s*:?|ajoute(?:r)? (?:une )?tache\\s*:?|tache\\s*:?|nouvelle tache\\s*:?)\\s*")
 
     private fun parseTasks(text: String, norm: String, ctx: ParserContext): List<Proposal>? {
         val lead = taskLead.find(norm)

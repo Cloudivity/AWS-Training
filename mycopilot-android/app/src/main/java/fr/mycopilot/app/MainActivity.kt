@@ -14,6 +14,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
+        Shortcuts.publish(this)
         setContent { AppRoot(container) }
     }
 
@@ -38,6 +39,10 @@ class MainActivity : FragmentActivity() {
             intent.action == ACTION_WIDGET_VOICE -> container.incoming.value = IncomingAction.Navigate("assistant?voice=true")
             intent.action == ACTION_WIDGET_FOCUS -> container.incoming.value = IncomingAction.Navigate("focus")
             intent.action == ACTION_WIDGET_STOP -> container.incoming.value = IncomingAction.Navigate("stop")
+            intent.action == ACTION_BRAINDUMP -> {
+                Shortcuts.reportUsed(this, "braindump")
+                container.incoming.value = IncomingAction.Navigate("braindump?voice=true")
+            }
             intent.hasExtra(EXTRA_ROUTE) -> container.incoming.value = IncomingAction.Navigate(intent.getStringExtra(EXTRA_ROUTE)!!)
         }
     }
@@ -48,5 +53,6 @@ class MainActivity : FragmentActivity() {
         const val ACTION_WIDGET_VOICE = "fr.mycopilot.app.WIDGET_VOICE"
         const val ACTION_WIDGET_FOCUS = "fr.mycopilot.app.WIDGET_FOCUS"
         const val ACTION_WIDGET_STOP = "fr.mycopilot.app.WIDGET_STOP"
+        const val ACTION_BRAINDUMP = "fr.mycopilot.app.BRAINDUMP"
     }
 }

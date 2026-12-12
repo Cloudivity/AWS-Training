@@ -129,7 +129,7 @@ fun AgendaScreen(nav: NavController) {
 }
 
 @Composable
-fun EventEditScreen(nav: NavController, id: Long, day: Long?) {
+fun EventEditScreen(nav: NavController, id: Long, day: Long?, initialTitle: String? = null, initialMin: Int? = null) {
     val c = LocalContainer.current
     val scope = rememberCoroutineScope()
     val projects by c.db.projects().observe(false).collectAsStateWithLifecycle(emptyList())
@@ -138,8 +138,8 @@ fun EventEditScreen(nav: NavController, id: Long, day: Long?) {
     LaunchedEffect(id) {
         e = if (id != 0L) c.db.events().get(id) else {
             val d = LocalDate.ofEpochDay(day ?: Dates.todayEpoch())
-            val startMin = ((Dates.nowMinutes() / 30 + 1) * 30).coerceIn(8 * 60, 20 * 60)
-            EventEntity(title = "", start = Dates.at(d, startMin), end = Dates.at(d, startMin + 60), uid = UUID.randomUUID().toString())
+            val startMin = initialMin ?: ((Dates.nowMinutes() / 30 + 1) * 30).coerceIn(8 * 60, 20 * 60)
+            EventEntity(title = initialTitle ?: "", start = Dates.at(d, startMin), end = Dates.at(d, startMin + 60), uid = UUID.randomUUID().toString())
         }
     }
     AppScreen(if (id == 0L) "Nouvel événement" else "Événement", onBack = { nav.popBackStack() }, actions = {

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -151,6 +152,9 @@ fun TodayScreen(nav: NavController) {
             ChoiceChips(DayContext.entries, context, { it.label }) { sel -> sel?.let { saveDay { d -> d.copy(context = it) } } }
             LabeledSwitch("Mode minimum", minimum, "Obligations essentielles, repos et une action courte choisie.") { on ->
                 saveDay { it.copy(minimumMode = on) }
+            }
+            FilledTonalButton(onClick = { nav.go("braindump") }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Psychology, null); Text("  Vider ma tête")
             }
             if (minimum) {
                 LabeledSwitch("Suspendre les rappels non urgents aujourd'hui", settings.isPaused()) { on ->

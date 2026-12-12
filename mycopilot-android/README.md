@@ -61,12 +61,41 @@ statuts À voir / En cours / Vu / À revoir, file et listes de lecture, rappel d
 Pomodoro, recommandation « Que regarder maintenant ? » selon le temps disponible et vos objectifs, signalement
 hors connexion.
 
+## Vide-tête (TDAH)
+
+Pour vider sa tête quand trop de choses s'y bousculent : **tout sortir d'abord, trier ensuite**, un élément à la fois.
+
+Ouverture : bouton « Vider ma tête » de l'écran Aujourd'hui, tuile *Vide-tête* des Espaces, icône de la boîte de
+réception, bouton « 🧠 Vider » du widget, raccourci de l'icône de l'application (appui long), ou en disant
+« vider ma tête » à l'assistant (« vider ma tête : appeler Paul et réserver le train » ajoute directement les éléments).
+
+1. **Vider** — à la voix ou au clavier. La dictée est la même que pour la saisie des tâches : reconnaissance vocale
+   du système, en français, hors ligne si possible, déclenchée par un appui (aucune écoute en arrière-plan) et coupée
+   en mode professionnel confidentiel ou si la dictée est désactivée. Option **« Enchaîner les dictées »** : le micro
+   se relance après chaque phrase jusqu'à ce que vous disiez « c'est tout » ou fermiez la fenêtre. Des pistes
+   (travail, promesses, personnes, argent, santé, formation, soucis…) aident à ne rien oublier.
+   Une dictée sans ponctuation est découpée automatiquement : « appeler le garage et puis acheter du pain et du lait
+   j'ai peur de rater l'examen » donne trois éléments (« et puis », « ensuite », « je dois », « il faut », « j'ai
+   peur », « virgule », « à la ligne »… servent de séparateurs ; « du pain et du lait » reste un seul élément).
+   Chaque élément est enregistré **immédiatement** dans la boîte de réception : rien n'est perdu si l'application est
+   fermée.
+2. **Trier** — une carte à la fois avec une suggestion expliquée (« Pourquoi : … ») et un bouton « Accepter » :
+   *Tâche* (avec échéance, heure et espace reconnus comme en saisie vocale), *Rendez-vous* (créé dans l'agenda si la
+   date et l'heure sont connues, sinon formulaire prérempli), *Courses* (un article par produit dans la liste
+   « Courses »), *Note*, *Idée*, *Souci* (journal privé verrouillé, rubrique Coaching), *Assistant* (dépense,
+   check-in, rappel…), **Lâcher** (supprimer) ou **Plus tard** (reste dans la boîte). Chaque choix est annulable.
+3. **Choisir** — bilan de la séance et choix d'au plus trois priorités du jour parmi les tâches créées.
+
+Les suggestions sont calculées sur l'appareil ; elles disparaissent si l'assistant est désactivé (le tri reste
+manuel).
+
 ## Modules
 
 | Espace | Contenu (exigences) |
 |---|---|
 | Aujourd'hui | Contexte du jour, mode minimum, état du jour et mode d'accompagnement, priorités, proposition de plan, « Je suis bloqué », relances, clôture (DASH-01…06, EXEC-01/06, NC-03) |
 | Boîte de réception | Capture texte/dictée/partage Android/widget, classement assisté, recherche (TASK-01/02/10, UX-02) |
+| Vide-tête | Dictée enchaînée ou saisie libre, découpage automatique, tri guidé un élément à la fois, priorités du jour |
 | Assistant | Demande en langage naturel analysée **sur l'appareil**, propositions modifiables et annulables (VOICE-01…10, AI-01/03/04/05) |
 | Tâches et objectifs | Fiche complète, sous-tâches, premier pas, relances, récurrence, historique (TASK-03…08) |
 | Focus | Pomodoro et profils, minuteur persistant (notification, alarme exacte), distractions, bilan (POMO-01…09) |
@@ -83,7 +112,7 @@ hors connexion.
 ## Architecture
 
 * Kotlin, Jetpack Compose (Material 3), Navigation Compose, Room, Media3, AndroidX WebKit / Biometric.
-* `domain/` : logique pure testée (analyse vocale française, planification, ICS, règles NeuroCompass).
+* `domain/` : logique pure testée (analyse vocale française, vide-tête, planification, ICS, règles NeuroCompass).
 * `focus/` : machine d'états Pomodoro (horodatages absolus, survit au redémarrage).
 * `notify/` : moteur de rappels avec arbitrage (heures silencieuses, Pause, focus, plafonds, pas de rafale après redémarrage).
 * `security/` : coffre d'identifiants (Keystore), déverrouillage, correspondance des domaines.
@@ -91,7 +120,8 @@ hors connexion.
 
 ## Tests
 
-`./gradlew testDebugUnitTest` : analyse vocale, planification, Pomodoro, coffre d'identifiants et domaines, scripts de
-remplissage, ouverture des vidéos et recommandations, et un test Robolectric qui ouvre chacun des écrans avec des données.
+`./gradlew testDebugUnitTest` : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation sur la vraie
+base), planification, Pomodoro, coffre d'identifiants et domaines, scripts de remplissage, ouverture des vidéos et
+recommandations, et un test Robolectric qui ouvre chacun des écrans avec des données.
 Les scripts de remplissage ont en outre été vérifiés dans Chromium sur des formulaires types (formulaire classique,
 champs contrôlés de type React, inscription ignorée, connexion en deux étapes, champ masqué).

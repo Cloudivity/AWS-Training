@@ -3,6 +3,7 @@ package fr.mycopilot.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
@@ -75,6 +76,7 @@ class NavigationSmokeTest {
             "selfcontrol", "stop", "calm", "journal", "journal/0", "journal/${ids.journal}", "floating", "vocal", "ifthen",
             "health", "help", "home", "list/${ids.list}", "expenses",
             "neuro", "checkin", "habits", "share",
+            "braindump", "braindump?voice=true", "event/0?day=${Dates.todayEpoch()}&title=${enc("Dentiste")}&min=600",
         )
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
@@ -92,6 +94,13 @@ class NavigationSmokeTest {
             c.incoming.value = IncomingAction.Navigate("video/${ids.video}")
             compose.waitForIdle()
             compose.onAllNodesWithText("S3 Deep Dive").onFirst().assertExists()
+            // Vide-tête : la dictée transmise est découpée, puis triée un élément à la fois.
+            c.incoming.value = IncomingAction.Navigate("braindump?text=${enc("appeler le garage et acheter du pain et du lait")}")
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Appeler le garage").fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText("Acheter du pain et du lait").onFirst().assertExists()
+            compose.onNodeWithText("2. Trier", substring = true).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Accepter : Tâche", substring = true).assertIsDisplayed()
         }
     }
 }

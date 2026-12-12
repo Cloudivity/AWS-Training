@@ -28,6 +28,7 @@ private data class SpaceTile(val label: String, val hint: String, val icon: Imag
 
 private val TILES = listOf(
     SpaceTile("Tâches", "Liste, filtres, relances", Icons.Default.Checklist, "tasks"),
+    SpaceTile("Vide-tête", "Tout sortir de la tête, trier ensuite", Icons.Default.Psychology, "braindump"),
     SpaceTile("Objectifs", "Résultats et jalons", Icons.Default.Flag, "goals"),
     SpaceTile("Projets", "Décisions, blocages, portefeuille", Icons.Default.Work, "projects", Module.PROJETS),
     SpaceTile("Agenda", "Événements, import ICS", Icons.Default.CalendarMonth, "agenda"),

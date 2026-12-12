@@ -30,7 +30,7 @@ enum class Recurrence(val label: String) {
 }
 
 enum class CaptureSource(val label: String) {
-    TEXTE("Texte"), VOIX("Dictée"), PARTAGE("Partage"), WIDGET("Widget"), FOCUS("Distraction (focus)")
+    TEXTE("Texte"), VOIX("Dictée"), PARTAGE("Partage"), WIDGET("Widget"), FOCUS("Distraction (focus)"), VIDE_TETE("Vide-tête")
 }
 
 enum class NoteKind(val label: String) { NOTE("Note"), IDEE("Idée"), FICHE("Fiche") }

@@ -17,6 +17,14 @@ interface CaptureDao {
     @Upsert suspend fun upsert(c: CaptureEntity): Long
     @Delete suspend fun delete(c: CaptureEntity)
     @Query("UPDATE captures SET processed = 1 WHERE id = :id") suspend fun markProcessed(id: Long)
+    @Query("UPDATE captures SET text = :text WHERE id = :id") suspend fun updateText(id: Long, text: String)
+    @Query("SELECT * FROM captures WHERE id = :id") suspend fun get(id: Long): CaptureEntity?
+
+    /** Vide-tête : éléments d'une séance (traités ou non) et éléments restant à trier, toutes séances confondues. */
+    @Query("SELECT * FROM captures WHERE source = :source AND createdAt >= :from ORDER BY createdAt, id")
+    fun observeSince(source: CaptureSource, from: Long): Flow<List<CaptureEntity>>
+    @Query("SELECT * FROM captures WHERE source = :source AND processed = 0 ORDER BY createdAt, id")
+    fun observePending(source: CaptureSource): Flow<List<CaptureEntity>>
 }
 
 @Dao
