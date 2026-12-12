@@ -7,7 +7,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 
 /**
- * Raccourcis de l'icône de l'application (appui long) : vide-tête et capture.
+ * Raccourcis de l'icône de l'application (appui long) : vide-tête, capture et mode brouillard.
  * Publiés dynamiquement pour fonctionner quel que soit l'identifiant (variante debug comprise).
  */
 object Shortcuts {
@@ -24,6 +24,7 @@ object Shortcuts {
             manager.setDynamicShortcuts(listOf(
                 shortcut("braindump", "Vider ma tête", "Vide-tête : dicter tout ce qui encombre", R.drawable.ic_shortcut_braindump, MainActivity.ACTION_BRAINDUMP),
                 shortcut("capture", "Capturer", "Capture rapide", R.drawable.ic_shortcut_capture, MainActivity.ACTION_WIDGET_CAPTURE),
+                shortcut("fog", "Une chose à la fois", "Mode brouillard : une seule chose à la fois", R.drawable.ic_shortcut_fog, MainActivity.ACTION_FOG),
             ))
         }
     }

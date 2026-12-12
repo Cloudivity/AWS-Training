@@ -113,6 +113,21 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
 
+            SectionCard("Brouillard et motivation") {
+                LabeledSwitch("Ouvrir l'application en mode brouillard", s.fogMode, "« Une chose à la fois » : l'application choisit pour vous, avec de gros boutons.") { on ->
+                    update({ it.copy(fogMode = on) })
+                }
+                LabeledSwitch("Le proposer quand la concentration est basse", s.fogSuggest, "Quand le check-in du jour indique 3/10 ou moins.") { on -> update({ it.copy(fogSuggest = on) }) }
+                LabeledSwitch("Lire les suggestions à voix haute", s.fogSpeak, "Jamais en mode professionnel confidentiel.") { on -> update({ it.copy(fogSpeak = on) }) }
+                LabeledSwitch("Demander « Comment c'était ? »", s.experienceAsk, "Une notification après une activité ou une tâche pariée, pour comparer prévu et vécu.") { on ->
+                    update({ it.copy(experienceAsk = on) }, true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { nav.go("menu") }) { Text("Menu d'activités") }
+                    OutlinedButton(onClick = { nav.go("experiences") }) { Text("Prévu / vécu") }
+                }
+            }
+
             SectionCard("Agendas du téléphone") {
                 Text(
                     if (s.deviceCalendarEnabled) "Rendez-vous Google, Outlook… affichés en lecture seule." else "Afficher vos rendez-vous Google, Outlook… en lecture seule.",

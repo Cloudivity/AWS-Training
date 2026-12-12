@@ -104,6 +104,7 @@ import fr.mycopilot.app.ui.video.PlayerScreen
 import fr.mycopilot.app.ui.video.VideoDetailScreen
 import fr.mycopilot.app.ui.video.VideoEditScreen
 import fr.mycopilot.app.ui.video.VideoLibraryScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -151,10 +152,14 @@ private fun MainNav(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val inboxCount by container.db.captures().observeInboxCount().collectAsStateWithLifecycle(0)
     val incoming by container.incoming.collectAsStateWithLifecycle()
+    // Ouverture depuis une notification, un widget ou un partage : cette destination prime sur le mode brouillard.
+    val openedFor = remember { container.incoming.value }
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route?.substringBefore('?')
 
     LaunchedEffect(incoming) {
+        // Ouverture à froid (notification, widget) : attendre que le graphe de navigation soit prêt.
+        if (incoming != null) nav.currentBackStackEntryFlow.first()
         when (val a = incoming) {
             is IncomingAction.Navigate -> if (a.route == "today?close=true") {
                 container.closeDayRequest.value = true
@@ -164,6 +169,15 @@ private fun MainNav(container: AppContainer) {
             null -> Unit
         }
         if (incoming is IncomingAction.Navigate) container.incoming.value = null
+    }
+
+    // Mode brouillard : l'application s'ouvre sur « une chose à la fois ».
+    LaunchedEffect(Unit) {
+        if (container.settings.value.fogMode && openedFor == null) {
+            // Attendre que le graphe de navigation soit en place (il est composé dans le contenu de l'écran).
+            nav.currentBackStackEntryFlow.first()
+            nav.go("fog")
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -241,6 +255,10 @@ private fun MainNav(container: AppContainer) {
                 composable("deviceCalendars") { fr.mycopilot.app.ui.agenda.DeviceCalendarsScreen(nav) }
                 composable("worries") { fr.mycopilot.app.ui.selfcontrol.WorriesScreen(nav) }
                 composable("backup") { fr.mycopilot.app.ui.settings.BackupScreen(nav) }
+                composable("menu") { fr.mycopilot.app.ui.activation.MenuScreen(nav) }
+                composable("experiences?rate={rate}", listOf(longArg("rate"))) { fr.mycopilot.app.ui.activation.ExperiencesScreen(nav, it.long("rate").takeIf { r -> r > 0 }) }
+                composable("starter?taskId={taskId}", listOf(longArg("taskId"))) { fr.mycopilot.app.ui.activation.StarterScreen(nav, it.long("taskId").takeIf { t -> t > 0 }) }
+                composable("fog") { fr.mycopilot.app.ui.activation.FogScreen(nav) }
 
                 composable("tasks") { TaskListScreen(nav) }
                 composable(

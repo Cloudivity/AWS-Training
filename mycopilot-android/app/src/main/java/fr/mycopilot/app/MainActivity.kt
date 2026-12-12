@@ -44,6 +44,10 @@ class MainActivity : FragmentActivity() {
                 Shortcuts.reportUsed(this, "braindump")
                 container.incoming.value = IncomingAction.Navigate("braindump?voice=true")
             }
+            intent.action == ACTION_FOG -> {
+                Shortcuts.reportUsed(this, "fog")
+                container.incoming.value = IncomingAction.Navigate("fog")
+            }
             intent.hasExtra(EXTRA_ROUTE) -> container.incoming.value = IncomingAction.Navigate(intent.getStringExtra(EXTRA_ROUTE)!!)
         }
     }
@@ -55,5 +59,6 @@ class MainActivity : FragmentActivity() {
         const val ACTION_WIDGET_FOCUS = "fr.mycopilot.app.WIDGET_FOCUS"
         const val ACTION_WIDGET_STOP = "fr.mycopilot.app.WIDGET_STOP"
         const val ACTION_BRAINDUMP = "fr.mycopilot.app.BRAINDUMP"
+        const val ACTION_FOG = "fr.mycopilot.app.FOG"
     }
 }

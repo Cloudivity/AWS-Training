@@ -26,8 +26,8 @@ android {
         minSdk = 31          // Android 12+
         targetSdk = 35
         // À augmenter à chaque version distribuée : Android refuse une mise à jour dont le numéro baisse.
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

@@ -1,5 +1,9 @@
 package fr.mycopilot.app.ui.today
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +14,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FilterCenterFocus
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Search
@@ -22,7 +29,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +59,8 @@ import fr.mycopilot.app.domain.BusyKind
 import fr.mycopilot.app.domain.Dates
 import fr.mycopilot.app.domain.DayDefaults
 import fr.mycopilot.app.domain.DayPlan
-import fr.mycopilot.app.domain.FirstSteps
+import fr.mycopilot.app.domain.EnergyLevel
+import fr.mycopilot.app.domain.StartPlan
 import fr.mycopilot.app.domain.PlanTask
 import fr.mycopilot.app.domain.Planner
 import fr.mycopilot.app.domain.PlannerParams
@@ -67,7 +75,8 @@ import fr.mycopilot.app.ui.components.LocalContainer
 import fr.mycopilot.app.ui.components.Pill
 import fr.mycopilot.app.ui.components.ScrollColumn
 import fr.mycopilot.app.ui.components.SectionCard
-import fr.mycopilot.app.ui.enc
+import fr.mycopilot.app.ui.components.toast
+import fr.mycopilot.app.ui.activation.PendingExperiencesCard
 import fr.mycopilot.app.ui.go
 import fr.mycopilot.app.ui.inbox.CaptureDialog
 import kotlinx.coroutines.launch
@@ -76,6 +85,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TodayScreen(nav: NavController) {
     val c = LocalContainer.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by c.settings.state.collectAsStateWithLifecycle()
     val today = Dates.today()
@@ -108,8 +118,17 @@ fun TodayScreen(nav: NavController) {
     val blockerFollowUps = blockers.filter { (it.followUpDate ?: Long.MAX_VALUE) <= todayEpoch }
 
     var showCapture by remember { mutableStateOf(false) }
-    var stuckTask by remember { mutableStateOf<TaskEntity?>(null) }
-    var showStuck by remember { mutableStateOf(false) }
+    val energy = EnergyLevel.from(todayCheckIn)
+    // Priorités du jour exclues : leur point de reprise est déjà affiché dans la liste des priorités.
+    val resumable = tasks.filter { it.resumeNote.isNotBlank() && it.status != TaskStatus.EN_ATTENTE && it.priorityDay != todayEpoch }
+        .sortedByDescending { it.resumeAt ?: 0 }.take(3)
+
+    /** Commencer en un geste : minuteur court lié à la tâche et ouverture de son kit. */
+    fun start(t: TaskEntity) = scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+        c.activation.startTask(t, StartPlan.minutesFor(t, energy))?.let { toast(ctx, it) }
+        nav.go("focus")
+    }
+    fun stuck(t: TaskEntity?) = nav.go("starter?taskId=${t?.id ?: 0}")
     var plan by remember { mutableStateOf<DayPlan?>(null) }
     var showClose by remember { mutableStateOf(false) }
     val worries by c.db.selfControl().observePendingCount(fr.mycopilot.app.domain.BrainDump.SOUCI_CONTEXT).collectAsStateWithLifecycle(0)
@@ -166,6 +185,23 @@ fun TodayScreen(nav: NavController) {
             FilledTonalButton(onClick = { nav.go("braindump") }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Psychology, null); Text("  Vider ma tête")
             }
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { nav.go("fog") }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Icon(Icons.Default.FilterCenterFocus, null); Text(" Une chose à la fois", textAlign = TextAlign.Center)
+                }
+                OutlinedButton(onClick = { nav.go("menu") }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Icon(Icons.Default.Restaurant, null); Text(" Menu d'activités", textAlign = TextAlign.Center)
+                }
+            }
+            if (settings.fogSuggest && !settings.fogMode && EnergyLevel.foggy(todayCheckIn)) {
+                SectionCard("Tête dans le brouillard ?", container = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text("Concentration basse au check-in : laissez l'application choisir pour vous, une seule chose à la fois.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { nav.go("fog") }) { Text("Une chose à la fois") }
+                        TextButton(onClick = { c.settings.update { it.copy(fogMode = true) }; nav.go("fog") }) { Text("Toute la journée") }
+                    }
+                }
+            }
             if (minimum) {
                 LabeledSwitch("Suspendre les rappels non urgents aujourd'hui", settings.isPaused()) { on ->
                     c.settings.update { it.copy(pauseUntil = if (on) Dates.startOfDay(today.plusDays(1)) else 0) }
@@ -196,7 +232,22 @@ fun TodayScreen(nav: NavController) {
                 }
             }
 
+            PendingExperiencesCard(compact = true)
+
             if (support != SupportMode.PAUSE) {
+                if (resumable.isNotEmpty()) SectionCard("Où en étiez-vous ?") {
+                    resumable.forEach { t ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).clickable { nav.go("task/${t.id}") }) {
+                                Text(t.title, fontWeight = FontWeight.Medium)
+                                Text("↪ ${t.resumeNote}", style = MaterialTheme.typography.bodySmall)
+                                t.resumeAt?.let { Text("noté ${Dates.relativeDay(Dates.epochDayOf(it)).lowercase()} à ${Dates.formatClock(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                            IconButton(onClick = { start(t) }) { Icon(Icons.Default.PlayArrow, "Reprendre ${t.title}") }
+                        }
+                    }
+                }
+
                 // Prochain rendez-vous
                 val next = upcoming.firstOrNull()
                 val nowMs = System.currentTimeMillis()
@@ -225,8 +276,8 @@ fun TodayScreen(nav: NavController) {
                     trailing = { TextButton(onClick = { plan = buildPlan() }) { Text("Proposer un plan") } },
                 ) {
                     if (priorities.isEmpty()) EmptyHint("Aucune priorité choisie. « Proposer un plan » construit une proposition à partir de l'agenda et des échéances.")
-                    priorities.forEach { t -> TaskLine(t, nav, onDone = { scope.launch { c.tasks.setStatus(t, TaskStatus.TERMINEE, offerUndo = true) } }, onStuck = { stuckTask = t; showStuck = true }) }
-                    FilledTonalButton(onClick = { stuckTask = priorities.firstOrNull() ?: due.firstOrNull() ?: tasks.firstOrNull(); showStuck = true }, modifier = Modifier.fillMaxWidth()) {
+                    priorities.forEach { t -> TaskLine(t, nav, onDone = { scope.launch { c.tasks.setStatus(t, TaskStatus.TERMINEE, offerUndo = true) } }, onStuck = { stuck(t) }, onStart = { start(t) }) }
+                    FilledTonalButton(onClick = { stuck(priorities.firstOrNull() ?: due.firstOrNull() ?: tasks.firstOrNull()) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Block, null); Text("  Je suis bloqué")
                     }
                 }
@@ -234,9 +285,10 @@ fun TodayScreen(nav: NavController) {
                 if (!minimum) {
                     if (due.isNotEmpty()) SectionCard("Échéances du jour et en retard") {
                         due.take(8).forEach { t ->
-                            TaskLine(t, nav, onDone = { scope.launch { c.tasks.setStatus(t, TaskStatus.TERMINEE, offerUndo = true) } }, onStuck = { stuckTask = t; showStuck = true })
+                            TaskLine(t, nav, onDone = { scope.launch { c.tasks.setStatus(t, TaskStatus.TERMINEE, offerUndo = true) } }, onStuck = { stuck(t) }, onStart = { start(t) })
                             Row {
-                                TextButton(onClick = { scope.launch { c.tasks.postpone(t) } }) { Text("Reporter à demain") }
+                                if (t.postponeCount >= 3) TextButton(onClick = { stuck(t) }) { Text("Reportée ${t.postponeCount} fois : décider") }
+                                else TextButton(onClick = { scope.launch { c.tasks.postpone(t) } }) { Text("Reporter à demain") }
                                 if (priorities.size < maxPriorities) TextButton(onClick = { scope.launch { c.tasks.save(t.copy(priorityDay = todayEpoch), offerUndo = true) } }) { Text("Prioriser") }
                             }
                         }
@@ -275,14 +327,6 @@ fun TodayScreen(nav: NavController) {
 
     if (showCapture) CaptureDialog(onDismiss = { showCapture = false })
 
-    if (showStuck) StuckDialog(stuckTask, onDismiss = { showStuck = false }, onStart = { minutes, t ->
-        showStuck = false
-        nav.go("focus?goal=${enc(t?.title ?: "Micro-action")}&taskId=${t?.id ?: 0}&minutes=$minutes")
-    }, onOther = {
-        val others = (priorities + due + tasks).distinct().filter { it.id != stuckTask?.id }
-        stuckTask = others.firstOrNull()
-    })
-
     plan?.let { p ->
         PlanDialog(p, onDismiss = { plan = null }) {
             scope.launch {
@@ -311,7 +355,7 @@ fun TodayScreen(nav: NavController) {
 }
 
 @Composable
-fun TaskLine(t: TaskEntity, nav: NavController, onDone: () -> Unit, onStuck: (() -> Unit)? = null) {
+fun TaskLine(t: TaskEntity, nav: NavController, onDone: () -> Unit, onStuck: (() -> Unit)? = null, onStart: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Checkbox(checked = t.status == TaskStatus.TERMINEE, onCheckedChange = { if (it) onDone() })
         Column(Modifier.weight(1f).clickable { nav.go("task/${t.id}") }) {
@@ -323,38 +367,12 @@ fun TaskLine(t: TaskEntity, nav: NavController, onDone: () -> Unit, onStuck: (()
                 t.status.takeIf { it != TaskStatus.A_FAIRE }?.label,
             ).joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (t.resumeNote.isNotBlank() && t.status.isOpen) Text("↪ ${t.resumeNote}", style = MaterialTheme.typography.bodySmall, maxLines = 2)
         }
         if (t.priority.weight >= 2) Icon(Icons.Default.Star, "Priorité ${t.priority.label}", tint = MaterialTheme.colorScheme.tertiary)
-        if (onStuck != null) IconButton(onClick = onStuck) { Icon(Icons.Default.Timer, "Démarrer petit") }
+        if (onStart != null && t.status.isOpen) IconButton(onClick = onStart) { Icon(Icons.Default.PlayArrow, "Commencer ${t.title}") }
+        if (onStuck != null) IconButton(onClick = onStuck) { Icon(Icons.Default.Timer, "Démarreur : je bloque sur ${t.title}") }
     }
-}
-
-/** EXEC-01 / NC-03 : un seul pas simple ; 2 minutes, 30 secondes ou simple préparation ; refus sans sanction. */
-@Composable
-private fun StuckDialog(task: TaskEntity?, onDismiss: () -> Unit, onStart: (Int, TaskEntity?) -> Unit, onOther: () -> Unit) {
-    val title = task?.title ?: "Une action au choix"
-    val steps = FirstSteps.graded(title)
-    val first = task?.firstStep?.takeIf { it.isNotBlank() } ?: FirstSteps.suggest(title)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Un seul pas") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
-                Text("Prochaine action : $first")
-                HorizontalDivider()
-                steps.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                Text("Arrêter à tout moment est possible, sans pénalité.", style = MaterialTheme.typography.bodySmall)
-            }
-        },
-        confirmButton = { Button(onClick = { onStart(2, task) }) { Text("Démarrer 2 minutes") } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onOther) { Text("Autre tâche") }
-                TextButton(onClick = onDismiss) { Text("Plus tard") }
-            }
-        },
-    )
 }
 
 @Composable

@@ -188,6 +188,7 @@ private fun RunningTimer(s: FocusTimerState, fullscreen: Boolean) {
             }
         }
         TextButton(onClick = { c.focus.stop() }) { Text("Terminer maintenant (sans pénalité)") }
+        s.taskId?.let { fr.mycopilot.app.ui.activation.LaunchKitChips(it) }
     }
     if (!fullscreen) SectionCard("Une pensée parasite ?") {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -206,20 +207,37 @@ private fun RunningTimer(s: FocusTimerState, fullscreen: Boolean) {
 @Composable
 private fun Summary(s: FocusTimerState) {
     val c = LocalContainer.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var effort by remember { mutableStateOf<Int?>(null) }
     var concentration by remember { mutableStateOf<Int?>(null) }
     var next by remember { mutableStateOf("") }
+    // Pari prévu / vécu fait avant cette session (démarreur) : noté ici, sans attendre la notification.
+    var bet by remember { mutableStateOf<fr.mycopilot.app.data.db.ExperienceEntity?>(null) }
+    var lived by remember { mutableStateOf<Int?>(null) }
+    var livedEffort by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(s.taskId) { bet = s.taskId?.let { c.db.activation().pendingForTask(it) } }
     SectionCard("Bilan de la session") {
         Text(s.goal, fontWeight = FontWeight.SemiBold)
         Text("Concentration : ${Dates.formatDuration(s.focusAccumulatedMs / 1000)} · cycles terminés : ${s.completedCycles}/${s.config.totalCycles} · interruptions : ${s.interruptions}")
         Text("Une session partielle compte : aucune sanction pour un arrêt.", style = MaterialTheme.typography.bodySmall)
         ScaleInput("Effort perçu", effort) { effort = it }
         ScaleInput("Concentration perçue", concentration) { concentration = it }
-        Field(next, { next = it }, "Prochaine étape / point de reprise")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Field(next, { next = it }, "Où en êtes-vous ? (prochaine étape)", Modifier.weight(1f), singleLine = false)
+            MicButton("Où en êtes-vous ?") { next = it }
+        }
+        if (s.taskId != null) Text("Elle s'affichera quand vous reprendrez la tâche.", style = MaterialTheme.typography.bodySmall)
+        bet?.let { b ->
+            Text("Votre pari : " + listOfNotNull(b.expectedPleasure?.let { "plaisir $it" }, b.expectedEffort?.let { "effort $it" }).joinToString(", "), fontWeight = FontWeight.Medium)
+            fr.mycopilot.app.ui.activation.PleasureScore("Plaisir vécu", lived) { lived = it }
+            fr.mycopilot.app.ui.activation.EffortScore("Effort vécu", livedEffort) { livedEffort = it }
+        }
         Button(onClick = {
-            scope.launch {
+            scope.launch(kotlinx.coroutines.Dispatchers.Main) {
                 c.db.focus().get(s.sessionId)?.let { c.db.focus().upsert(it.copy(effort = effort, concentration = concentration, nextStep = next)) }
+                if (next.isNotBlank()) s.taskId?.let { c.tasks.setResumeNote(it, next) }
+                bet?.let { b -> if (lived != null || livedEffort != null) android.widget.Toast.makeText(ctx, fr.mycopilot.app.domain.ExperienceInsights.feedback(c.activation.rate(b, lived, livedEffort)), android.widget.Toast.LENGTH_LONG).show() }
                 s.videoId?.let { vid -> if (next.isNotBlank()) c.db.videos().get(vid)?.let { v -> c.db.videos().upsert(v.copy(manualMarker = next)) } }
                 c.focus.dismissSummary()
             }

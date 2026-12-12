@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -39,7 +40,11 @@ import fr.mycopilot.app.data.db.Space
 import fr.mycopilot.app.data.db.TaskEntity
 import fr.mycopilot.app.data.db.TaskStatus
 import fr.mycopilot.app.domain.Dates
+import fr.mycopilot.app.domain.EnergyLevel
 import fr.mycopilot.app.domain.FirstSteps
+import fr.mycopilot.app.domain.StartPlan
+import fr.mycopilot.app.ui.activation.LaunchKitSection
+import fr.mycopilot.app.ui.components.toast
 import fr.mycopilot.app.ui.components.AppScreen
 import fr.mycopilot.app.ui.components.ChoiceChips
 import fr.mycopilot.app.ui.components.ConfirmDialog
@@ -87,7 +92,9 @@ fun TaskListScreen(nav: NavController) {
 @Composable
 fun TaskEditScreen(nav: NavController, id: Long, presetTitle: String?, projectId: Long?, goalId: Long?) {
     val c = LocalContainer.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val latest by c.db.checkIns().observeLatest().collectAsStateWithLifecycle(null)
     var task by remember { mutableStateOf<TaskEntity?>(null) }
     LaunchedEffect(id) {
         task = if (id == 0L) TaskEntity(title = presetTitle ?: "", projectId = projectId, goalId = goalId, space = if (projectId != null) Space.TRAVAIL else Space.PERSONNEL)
@@ -105,6 +112,13 @@ fun TaskEditScreen(nav: NavController, id: Long, presetTitle: String?, projectId
         if (id == 0L) "Nouvelle tâche" else "Tâche", onBack = { nav.popBackStack() },
         actions = {
             if (t != null && id != 0L) {
+                IconButton(onClick = {
+                    scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                        val energy = EnergyLevel.from(latest?.takeIf { Dates.epochDayOf(it.at) == Dates.todayEpoch() })
+                        c.activation.startTask(t, StartPlan.minutesFor(t, energy))?.let { toast(ctx, it) }
+                        nav.go("focus")
+                    }
+                }) { Icon(Icons.Default.PlayArrow, "Commencer (minuteur et kit)") }
                 IconButton(onClick = { nav.go("focus?goal=${enc(t.title)}&taskId=${t.id}&projectId=${t.projectId ?: 0}") }) { Icon(Icons.Default.Timer, "Lancer un Pomodoro") }
                 IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Supprimer") }
             }
@@ -119,10 +133,24 @@ fun TaskEditScreen(nav: NavController, id: Long, presetTitle: String?, projectId
             if (t.dueDate != null) TimeButton("Heure (rappel)", t.dueTime) { m -> update { it.copy(dueTime = m) } }
             LabeledSwitch("Priorité du jour", t.priorityDay == Dates.todayEpoch()) { on -> update { it.copy(priorityDay = if (on) Dates.todayEpoch() else null) } }
 
+            if (id != 0L && t.status.isOpen && t.postponeCount >= 3) SectionCard("Reportée ${t.postponeCount} fois", container = MaterialTheme.colorScheme.tertiaryContainer) {
+                Text("Plutôt que la relancer encore : la découper, lui donner un créneau précis, la confier ou la lâcher.")
+                OutlinedButton(onClick = { nav.go("starter?taskId=$id") }) { Text("Décider autrement") }
+            }
+
             SectionCard("Premier pas") {
                 Field(t.firstStep, { v -> update { it.copy(firstStep = v) } }, "Première action physique ou numérique")
                 TextButton(onClick = { update { it.copy(firstStep = FirstSteps.suggest(it.title)) } }) { Text("Suggérer : « ${FirstSteps.suggest(t.title)} »") }
             }
+
+            if (id != 0L) SectionCard("Où en étais-je ?") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Field(t.resumeNote, { v -> update { it.copy(resumeNote = v) } }, "Prochaine étape", Modifier.weight(1f), singleLine = false)
+                    MicButton("Où en êtes-vous ?") { v -> update { it.copy(resumeNote = v) } }
+                }
+                t.resumeAt?.let { Text("Noté le ${Dates.formatDateTime(it)}", style = MaterialTheme.typography.bodySmall) }
+            }
+            if (id != 0L) LaunchKitSection(id)
 
             TextButton(onClick = { details = !details }) { Text(if (details) "Masquer les détails" else "Afficher les détails") }
             if (details) {
