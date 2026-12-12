@@ -92,8 +92,8 @@ class NavigationSmokeTest {
             compose.waitForIdle()
             compose.onAllNodesWithText("sso.teachable.com", substring = true).onFirst().assertExists()
             c.incoming.value = IncomingAction.Navigate("video/${ids.video}")
-            compose.waitForIdle()
-            compose.onAllNodesWithText("S3 Deep Dive").onFirst().assertExists()
+            // Chargement asynchrone depuis Room : attendre l'affichage plutôt que le seul repos de Compose.
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("S3 Deep Dive").fetchSemanticsNodes().isNotEmpty() }
             // Vide-tête : la dictée transmise est découpée, puis triée un élément à la fois.
             c.incoming.value = IncomingAction.Navigate("braindump?text=${enc("appeler le garage et acheter du pain et du lait")}")
             compose.waitUntil(5_000) { compose.onAllNodesWithText("Appeler le garage").fetchSemanticsNodes().isNotEmpty() }
