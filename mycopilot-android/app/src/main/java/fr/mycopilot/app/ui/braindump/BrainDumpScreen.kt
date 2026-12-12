@@ -286,7 +286,7 @@ private fun detail(s: DumpSuggestion, text: String): String = when (s.kind) {
  * coupée en mode professionnel confidentiel) ; elle peut s'enchaîner jusqu'à « c'est tout ».
  */
 @Composable
-fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String?) {
+fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String?, startSort: Boolean = false) {
     val c = LocalContainer.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -299,7 +299,8 @@ fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String
     val today = Dates.today()
     val parserCtx = remember(today, projects) { ParserContext(today, projects.map { it.name }) }
 
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    // Depuis le widget « Trier (N) » : directement le tri, un élément à la fois.
+    var step by rememberSaveable { mutableIntStateOf(if (startSort) 1 else 0) }
     val outcomes = remember { mutableStateMapOf<Long, String>() }
     val createdTasks = remember { mutableStateListOf<Long>() }
     val skipped = remember { mutableStateListOf<Long>() }

@@ -80,5 +80,7 @@ class MyCopilotApp : Application() {
             val retention = container.settings.value.historyRetentionDays
             container.db.history().purgeBefore(System.currentTimeMillis() - retention * 86_400_000L)
         }
+        // Widgets de l'écran d'accueil : redessinés dès qu'une tâche, un élément à trier ou un souci change.
+        container.appScope.launch { fr.mycopilot.app.widget.HomeWidgets.watch(this@MyCopilotApp, container) }
     }
 }

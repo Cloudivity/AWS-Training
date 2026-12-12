@@ -242,8 +242,8 @@ private fun MainNav(container: AppContainer) {
                 composable("videos") { VideoLibraryScreen(nav) }
                 composable("review") { ReviewScreen(nav) }
 
-                composable("braindump?voice={voice}&text={text}", listOf(boolArg("voice"), strArg("text"))) {
-                    BrainDumpScreen(nav, it.bool("voice"), it.str("text"))
+                composable("braindump?voice={voice}&text={text}&sort={sort}", listOf(boolArg("voice"), strArg("text"), boolArg("sort"))) {
+                    BrainDumpScreen(nav, it.bool("voice"), it.str("text"), it.bool("sort"))
                 }
                 composable("assistant?voice={voice}&text={text}", listOf(boolArg("voice"), strArg("text"))) {
                     AssistantScreen(nav, it.bool("voice"), it.str("text"))
@@ -254,6 +254,7 @@ private fun MainNav(container: AppContainer) {
                 composable("activity") { ActivityLogScreen(nav) }
                 composable("deviceCalendars") { fr.mycopilot.app.ui.agenda.DeviceCalendarsScreen(nav) }
                 composable("worries") { fr.mycopilot.app.ui.selfcontrol.WorriesScreen(nav) }
+                composable("worry/new?voice={voice}", listOf(boolArg("voice"))) { fr.mycopilot.app.ui.selfcontrol.WorryCaptureScreen(nav, it.bool("voice")) }
                 composable("backup") { fr.mycopilot.app.ui.settings.BackupScreen(nav) }
                 composable("menu") { fr.mycopilot.app.ui.activation.MenuScreen(nav) }
                 composable("experiences?rate={rate}", listOf(longArg("rate"))) { fr.mycopilot.app.ui.activation.ExperiencesScreen(nav, it.long("rate").takeIf { r -> r > 0 }) }

@@ -25,6 +25,8 @@ interface CaptureDao {
     fun observeSince(source: CaptureSource, from: Long): Flow<List<CaptureEntity>>
     @Query("SELECT * FROM captures WHERE source = :source AND processed = 0 ORDER BY createdAt, id")
     fun observePending(source: CaptureSource): Flow<List<CaptureEntity>>
+    @Query("SELECT COUNT(*) FROM captures WHERE source = :source AND processed = 0")
+    suspend fun pendingCount(source: CaptureSource): Int
 }
 
 @Dao

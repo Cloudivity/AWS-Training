@@ -1,5 +1,13 @@
 package fr.mycopilot.app.ui.selfcontrol
 
+import kotlinx.coroutines.Dispatchers
+import fr.mycopilot.app.ui.go
+import fr.mycopilot.app.security.findActivity
+import fr.mycopilot.app.ui.components.rememberVoiceInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -186,6 +194,60 @@ fun WorriesScreen(nav: NavController) {
                     OutlinedButton(onClick = { nav.popBackStack() }) { Text("Refermer le carnet") }
                 }
                 Spacer(Modifier.height(48.dp))
+            }
+        }
+    }
+}
+
+/**
+ * « Poser un souci » depuis le widget : écriture seule, sans déverrouiller le journal, car rien d'existant n'est
+ * affiché. Le souci rejoint le moment soucis ; « Terminé » ramène là où vous étiez.
+ */
+@Composable
+fun WorryCaptureScreen(nav: NavController, startVoice: Boolean) {
+    val c = LocalContainer.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by c.settings.state.collectAsStateWithLifecycle()
+    var draft by rememberSaveable { mutableStateOf("") }
+    var posted by rememberSaveable { mutableIntStateOf(0) }
+    var voiceConsumed by rememberSaveable { mutableStateOf(false) }
+    val listen = rememberVoiceInput("Quel souci voulez-vous poser ?") { said -> draft = if (draft.isBlank()) said else "$draft $said" }
+    LaunchedEffect(Unit) { if (startVoice && !voiceConsumed) { voiceConsumed = true; listen() } }
+    val whenRead = if (settings.worryEnabled) "au moment soucis de ${Dates.formatTime(settings.worryMin)}" else "au prochain moment soucis"
+
+    fun finish() {
+        if (!nav.popBackStack()) nav.go("today")
+        // Ouvert depuis l'écran d'accueil : on y retourne, comme après une capture rapide.
+        ctx.findActivity()?.moveTaskToBack(true)
+    }
+
+    AppScreen("Poser un souci", onBack = { finish() }) { padding ->
+        ScrollColumn(padding) {
+            Text(
+                "Notez-le et laissez-le ici : vous le relirez $whenRead. Inutile de le garder en tête d'ici là.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Field(draft, { draft = it }, "Ce qui vous inquiète", Modifier.weight(1f), singleLine = false)
+                IconButton(onClick = listen) { Icon(Icons.Default.Mic, "Dicter le souci") }
+            }
+            Button(enabled = draft.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+                val text = draft.trim()
+                draft = ""
+                scope.launch(Dispatchers.Main) {
+                    c.db.selfControl().upsertJournal(JournalEntity(kind = JournalKind.COACHING, context = BrainDump.SOUCI_CONTEXT, note = text))
+                    posted++
+                }
+            }) { Text("Poser") }
+            if (posted > 0) SectionCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(
+                    if (posted == 1) "C'est noté. Vous pouvez le laisser de côté jusqu'au moment soucis."
+                    else "$posted soucis notés. Vous pouvez les laisser de côté jusqu'au moment soucis.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text("Un autre ? Écrivez-le ci-dessus. Sinon :", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { finish() }) { Text("Terminé") }
             }
         }
     }

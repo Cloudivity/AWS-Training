@@ -83,6 +83,7 @@ class BootReceiver : BroadcastReceiver() {
             c.focus.restore()
             c.reminders.rescheduleAll()
             c.backup.schedule()
+            fr.mycopilot.app.widget.HomeWidgets.refreshAll(ctx)
         }
     }
 }

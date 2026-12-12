@@ -93,5 +93,23 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_capture_info" />
         </receiver>
+        <receiver android:name=".widget.BrainDumpWidgetProvider" android:exported="true" android:label="Vide-tête">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_braindump_info" />
+        </receiver>
+        <receiver android:name=".widget.TasksWidgetProvider" android:exported="true" android:label="Tâches du jour">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks_info" />
+        </receiver>
+        <receiver android:name=".widget.WorriesWidgetProvider" android:exported="true" android:label="Moment soucis">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_worries_info" />
+        </receiver>
     </application>
 </manifest>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget « Vide-tête » : dicter ou écrire tout de suite, et voir ce qu'il reste à trier. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_bd_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="12dp">
+    <TextView android:id="@+id/w_bd_title" style="@style/WidgetTitle" android:text="@string/widget_braindump_title" />
+    <TextView android:id="@+id/w_bd_status" style="@style/WidgetStatus" android:text="@string/widget_braindump_hint" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/w_bd_voice" style="@style/WidgetChip" android:text="@string/widget_dictate" />
+        <TextView android:id="@+id/w_bd_write" style="@style/WidgetChip" android:text="@string/widget_write" />
+        <TextView android:id="@+id/w_bd_sort" style="@style/WidgetChip" android:text="@string/widget_sort" />
+    </LinearLayout>
+</LinearLayout>

@@ -45,7 +45,8 @@ class TaskRepository(private val db: AppDatabase, private val reminders: Reminde
         return id
     }
 
-    suspend fun setStatus(task: TaskEntity, status: TaskStatus, offerUndo: Boolean = false) {
+    /** Change le statut ; renvoie l'identifiant de l'occurrence suivante créée (tâche récurrente terminée), s'il y en a une. */
+    suspend fun setStatus(task: TaskEntity, status: TaskStatus, offerUndo: Boolean = false): Long? {
         val now = System.currentTimeMillis()
         val updated = task.copy(status = status, completedAt = if (status == TaskStatus.TERMINEE) now else null, updatedAt = now)
         db.tasks().upsert(updated)
@@ -67,11 +68,16 @@ class TaskRepository(private val db: AppDatabase, private val reminders: Reminde
                 db.tasks().get(nextId!!)?.let { reminders.scheduleTask(it) }
             }
         }
-        if (offerUndo) undo.offer("${status.label} : ${task.title}") {
-            db.tasks().upsert(task)
-            nextId?.let { id -> db.tasks().get(id)?.let { db.tasks().delete(it) } }
-            reminders.scheduleTask(task)
-        }
+        val created = nextId
+        if (offerUndo) undo.offer("${status.label} : ${task.title}") { restore(task, created) }
+        return created
+    }
+
+    /** Annule un changement de statut : la tâche revient telle quelle et l'occurrence suivante créée entre-temps disparaît. */
+    suspend fun restore(task: TaskEntity, nextId: Long?) {
+        db.tasks().upsert(task)
+        nextId?.let { id -> db.tasks().get(id)?.let { db.tasks().delete(it) } }
+        reminders.scheduleTask(task)
     }
 
     /** « Où en étais-je ? » : note la prochaine étape d'une tâche, pour la retrouver à la reprise. */
