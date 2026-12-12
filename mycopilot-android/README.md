@@ -1,4 +1,4 @@
-# MY COPILOT — application Android (1.2)
+# MY COPILOT — application Android (1.3)
 
 Implémentation Android du *Cahier des spécifications fonctionnelles MY COPILOT v1.1* (périmètre V1, §26) :
 Android 12+ (cible Pixel 8a), interface en français, données locales, sans compte ni publicité.
@@ -162,6 +162,23 @@ téléphone.
 Réglages : Paramètres › *Brouillard et motivation* (mode brouillard toute la journée, suggestion automatique, lecture à
 voix haute, demander « Comment c'était ? »).
 
+## Widgets de l'écran d'accueil
+
+Appui long sur l'écran d'accueil › *Widgets* › MY COPILOT. Quatre widgets, redimensionnables, en mode clair ou sombre :
+
+| Widget | Ce qu'il montre | En un geste |
+|---|---|---|
+| **Vide-tête** | Le nombre d'éléments qui restent à trier | **Dicter** (dictée continue immédiate), **Écrire**, **Trier (N)** : le vide-tête s'ouvre directement sur le tri, un élément à la fois |
+| **Tâches du jour** | Priorités du jour, échéances dépassées ou du jour, tâches en cours et tâches avec un point de reprise (« ↪ prochaine étape ») ; plus de lignes quand le widget est plus haut | Appui sur une tâche : sa fiche. **▶** : la tâche passe en cours, le minuteur démarre et le kit de lancement s'ouvre. **✓** : cochée sans ouvrir l'application, avec **Annuler** pendant 10 minutes (une tâche récurrente retrouve aussi son occurrence suivante). **＋** : nouvelle tâche. **Une chose à la fois** : mode brouillard |
+| **Moment soucis** | Le nombre de soucis en attente et l'heure de relecture (« c'est le moment » pendant le moment soucis) | **Poser** ou **Dicter** un souci : écran en écriture seule, sans déverrouiller le journal ; « Terminé » ramène à l'écran d'accueil. **Relire (N)** : le moment soucis (journal protégé) |
+| Capture rapide | — | Capturer, dicter une commande, vider ma tête, focus, STOP |
+
+Confidentialité : l'écran d'accueil se voit sans déverrouiller l'application. Les tâches des espaces Santé, Finances et
+Coaching y apparaissent comme « Tâche privée (Santé) » tant que la protection des espaces sensibles est activée, et
+le texte des soucis n'y est **jamais** affiché, seulement leur nombre. En mode professionnel confidentiel ou si la
+dictée est désactivée, les boutons « Dicter » disparaissent. Les widgets se mettent à jour dès qu'une donnée change
+dans l'application, et au moins toutes les 30 minutes sinon (changement de jour).
+
 ## Sauvegarde chiffrée et changement de téléphone
 
 Paramètres › Mes données › **Sauvegarde chiffrée et restauration** :
@@ -229,19 +246,21 @@ local et testé.
 * `data/backup/` : format de sauvegarde chiffré, restauration transactionnelle, sauvegarde hebdomadaire.
 * `voice/` : dictée continue (règles testables indépendamment d'Android).
 * `calendar/` : lecture des agendas du téléphone (CalendarContract).
+* `widget/` : widgets de l'écran d'accueil (contenu calculé par `domain/WidgetContent.kt`), tuile des réglages rapides.
 * `domain/Activation.kt` : écart prévu / vécu, tirage pondéré du menu, remèdes du démarreur, ordre du mode brouillard.
 * `data/Activation.kt` : démarrage d'une tâche (statut, minuteur, kit), paris et notations, ouverture des liens, fichiers, applications et numéros.
 
 ## Tests
 
-`./gradlew testDebugUnitTest` (112 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
+`./gradlew testDebugUnitTest` (121 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
 sur la vraie base), dictée continue (règles, et parcours écran avec reconnaissance simulée), planification des messages
 flottants, migrations de la base v1 → v2 → v3, contenu de départ créé une seule fois, sauvegarde (chiffrement, falsification, restauration complète, sauvegarde
 ancienne, rotation automatique), moment soucis et invitation du soir, agendas du téléphone (fournisseur simulé),
 planification, Pomodoro, coffre d'identifiants et domaines, scripts de remplissage, ouverture des vidéos, tablette,
 image dans l'image, tuile, prévu / vécu, menu, démarreur et mode brouillard (règles, et parcours écran : découper
 puis démarrer 5 minutes et ouvrir le kit, lâcher une tâche reportée trois fois, mode brouillard à l'ouverture, pari
-puis notation depuis la notification, point de reprise), et un test Robolectric qui ouvre chacun des écrans avec des
-données.
+puis notation depuis la notification, point de reprise), widgets (contenu et ordre, masquage des espaces sensibles, cocher puis annuler depuis le widget,
+▶ qui lance le minuteur et le kit, souci posé sans déverrouiller, tri ouvert directement), et un test Robolectric qui
+ouvre chacun des écrans avec des données.
 Les scripts de remplissage ont en outre été vérifiés dans Chromium sur des formulaires types (formulaire classique,
 champs contrôlés de type React, inscription ignorée, connexion en deux étapes, champ masqué).
