@@ -15,6 +15,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         Shortcuts.publish(this)
+        addOnPictureInPictureModeChangedListener { info -> container.pipMode.value = info.isInPictureInPictureMode }
         setContent { AppRoot(container) }
     }
 

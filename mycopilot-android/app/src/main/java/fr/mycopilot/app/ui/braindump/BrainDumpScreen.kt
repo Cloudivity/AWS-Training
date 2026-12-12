@@ -376,7 +376,7 @@ fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String
         if (!startConsumed) {
             startConsumed = true
             if (!initialText.isNullOrBlank()) addText(initialText)
-            if (startVoice) launchVoice(GENERAL_PROMPT)
+            if (startVoice) startDictation(GENERAL_PROMPT)
         }
     }
 

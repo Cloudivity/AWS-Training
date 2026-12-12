@@ -2,6 +2,14 @@ package fr.mycopilot.app.ui
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -16,6 +24,8 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -29,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -162,26 +173,31 @@ private fun MainNav(container: AppContainer) {
         }
     }
 
+    // Tablette ou téléphone en paysage large : rail de navigation latéral ; image dans l'image : vidéo seule.
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val pip by container.pipMode.collectAsStateWithLifecycle()
+    val showTabs = !pip && tabs.any { it.route == currentRoute }
+    fun goTab(route: String) = nav.navigate(route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+    val tabIcon: @Composable (Tab) -> Unit = { tab ->
+        if (tab.route == "inbox" && inboxCount > 0) {
+            BadgedBox(badge = { Badge { Text("$inboxCount") } }) { Icon(tab.icon, null) }
+        } else Icon(tab.icon, null)
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (tabs.any { it.route == currentRoute }) {
+            if (showTabs && !wide) {
                 NavigationBar {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                if (tab.route == "inbox" && inboxCount > 0) {
-                                    BadgedBox(badge = { Badge { Text("$inboxCount") } }) { Icon(tab.icon, null) }
-                                } else Icon(tab.icon, null)
-                            },
+                            onClick = { goTab(tab.route) },
+                            icon = { tabIcon(tab) },
                             label = { Text(tab.label) },
                         )
                     }
@@ -189,7 +205,22 @@ private fun MainNav(container: AppContainer) {
             }
         },
     ) { outer ->
-        Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
+        Row(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
+          if (showTabs && wide) {
+            NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top))) {
+                Spacer(Modifier.weight(1f))
+                tabs.forEach { tab ->
+                    NavigationRailItem(
+                        selected = currentRoute == tab.route,
+                        onClick = { goTab(tab.route) },
+                        icon = { tabIcon(tab) },
+                        label = { Text(tab.label) },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+            }
+          }
+          Box(Modifier.weight(1f)) {
             NavHost(navController = nav, startDestination = "today") {
                 composable("today") { TodayScreen(nav) }
                 composable("inbox?capture={capture}", listOf(boolArg("capture"))) { InboxScreen(nav, it.bool("capture")) }
@@ -276,6 +307,7 @@ private fun MainNav(container: AppContainer) {
                 composable("checkin") { CheckInScreen(nav) }
                 composable("habits") { HabitsScreen(nav) }
             }
+          }
         }
     }
 }

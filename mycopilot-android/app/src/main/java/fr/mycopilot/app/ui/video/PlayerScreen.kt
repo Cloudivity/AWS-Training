@@ -1,8 +1,12 @@
 package fr.mycopilot.app.ui.video
 
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Rational
 import android.view.WindowManager
 import androidx.annotation.OptIn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -11,6 +15,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,6 +56,15 @@ fun PlayerScreen(nav: NavController, id: Long) {
     var speed by remember { mutableFloatStateOf(1f) }
     var noteDialog by remember { mutableStateOf<Long?>(null) }
     var noteKind by remember { mutableStateOf(VideoNoteKind.NOTE) }
+    val pip by c.pipMode.collectAsStateWithLifecycle()
+    val pipSupported = remember { ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
+
+    /** Image dans l'image : automatique en quittant l'application pendant la lecture, ou sur demande. */
+    var videoBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    fun pipParams(autoEnter: Boolean): PictureInPictureParams =
+        PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(autoEnter).setSeamlessResizeEnabled(true)
+            .apply { videoBounds?.let { setSourceRectHint(it) } } // transition fluide depuis la vidéo
+            .build()
 
     LaunchedEffect(id) { video = c.db.videos().get(id) }
     val v = video
@@ -91,10 +107,13 @@ fun PlayerScreen(nav: NavController, id: Long) {
                         if (isPlaying) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
                     if (!isPlaying) scope.launch { persist(player) }
+                    if (pipSupported) runCatching { ctx.findActivity()?.setPictureInPictureParams(pipParams(isPlaying)) }
                 }
             }
             player.addListener(listener)
-            val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) player.pause() }
+            // Pause quand l'application n'est plus visible (fenêtre image dans l'image fermée comprise),
+            // mais pas en passant en image dans l'image.
+            val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) player.pause() }
             lifecycle.addObserver(observer)
             onDispose {
                 lifecycle.removeObserver(observer)
@@ -106,6 +125,7 @@ fun PlayerScreen(nav: NavController, id: Long) {
                     c.appScope.launch { c.db.videos().savePosition(cur.id, if (status == VideoStatus.VU) 0 else pos, status) }
                 }
                 ctx.findActivity()?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (pipSupported) runCatching { ctx.findActivity()?.setPictureInPictureParams(pipParams(false)) }
                 player.release()
             }
         }
@@ -118,7 +138,22 @@ fun PlayerScreen(nav: NavController, id: Long) {
         }
     }
 
-    AppScreen(v?.title ?: "Lecteur", onBack = { nav.popBackStack() }) { padding ->
+    if (pip && player != null) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AndroidView(
+                factory = { context -> PlayerView(context).apply { this.player = player; useController = false } },
+                onRelease = { pv -> pv.player = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        return
+    }
+
+    AppScreen(v?.title ?: "Lecteur", onBack = { nav.popBackStack() }, actions = {
+        if (pipSupported && player != null) IconButton(onClick = {
+            runCatching { ctx.findActivity()?.enterPictureInPictureMode(pipParams(player.isPlaying)) }
+        }) { Icon(Icons.Default.PictureInPictureAlt, "Image dans l'image") }
+    }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (v == null) return@Column
             if (player == null) {
@@ -141,7 +176,10 @@ fun PlayerScreen(nav: NavController, id: Long) {
                     pv.player = null
                     ctx.findActivity()?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 },
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { coords ->
+                    val b = coords.boundsInWindow()
+                    videoBounds = android.graphics.Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
+                },
             )
             error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
             ScrollColumn(PaddingValues(0.dp)) {

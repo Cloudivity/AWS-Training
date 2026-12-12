@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** Agenda synchronisé sur le téléphone (Google, Outlook/Exchange, Samsung…). */
@@ -142,6 +141,6 @@ class DeviceCalendar(private val ctx: Context, private val settings: SettingsSto
     companion object {
         /** Les événements « toute la journée » sont stockés à minuit UTC : on les ramène à minuit local. */
         fun utcDayToLocal(utcMillis: Long): Long =
-            Dates.startOfDay(LocalDate.ofInstant(Instant.ofEpochMilli(utcMillis), ZoneOffset.UTC))
+            Dates.startOfDay(Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate())
     }
 }

@@ -154,6 +154,17 @@ fun SettingsScreen(nav: NavController) {
             // ------------------------------------------------------------------ Affichage
             SectionCard("Affichage") {
                 ChoiceChips(listOf("SYSTEME", "CLAIR", "SOMBRE"), s.theme, { mapOf("SYSTEME" to "Système", "CLAIR" to "Clair", "SOMBRE" to "Sombre")[it]!! }) { v -> v?.let { t -> update({ it.copy(theme = t) }) } }
+                if (Build.VERSION.SDK_INT >= 33) OutlinedButton(onClick = {
+                    runCatching {
+                        ctx.getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+                            android.content.ComponentName(ctx, fr.mycopilot.app.widget.BrainDumpTileService::class.java),
+                            "Vider ma tête",
+                            android.graphics.drawable.Icon.createWithResource(ctx, fr.mycopilot.app.R.drawable.ic_tile_braindump),
+                            ctx.mainExecutor,
+                        ) { }
+                    }.onFailure { toast(ctx, "Ajoutez la tuile depuis l'édition des réglages rapides") }
+                }) { Icon(Icons.Default.Psychology, null); Text(" Ajouter « Vider ma tête » aux réglages rapides") }
+                else Text("Tuile « Vider ma tête » : à ajouter depuis l'édition des réglages rapides.", style = MaterialTheme.typography.bodySmall)
             }
 
             // ------------------------------------------------------------------ Autorisations

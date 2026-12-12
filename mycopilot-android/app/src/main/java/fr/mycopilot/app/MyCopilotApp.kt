@@ -53,6 +53,9 @@ class AppContainer(app: Application) {
 
     val incoming = MutableStateFlow<IncomingAction?>(null)
 
+    /** Fenêtre image dans l'image (lecture vidéo) : l'interface se réduit à la vidéo. */
+    val pipMode = MutableStateFlow(false)
+
     /** Demande d'ouverture du bilan « Clore la journée » (depuis l'invitation du soir). */
     val closeDayRequest = MutableStateFlow(false)
 }
