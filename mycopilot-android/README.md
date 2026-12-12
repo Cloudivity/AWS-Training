@@ -1,4 +1,4 @@
-# MY COPILOT — application Android (V1)
+# MY COPILOT — application Android (1.1)
 
 Implémentation Android du *Cahier des spécifications fonctionnelles MY COPILOT v1.1* (périmètre V1, §26) :
 Android 12+ (cible Pixel 8a), interface en français, données locales, sans compte ni publicité.
@@ -10,13 +10,26 @@ Prérequis : JDK 17 ou plus récent, Android SDK (plateforme 35, build-tools 35)
 ```bash
 cd mycopilot-android
 echo "sdk.dir=/chemin/vers/Android/Sdk" > local.properties   # si ANDROID_HOME n'est pas défini
-./gradlew assembleDebug          # APK : app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest      # tests unitaires + test de navigation Robolectric
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease        # version optimisée (≈ 6 Mo) : app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDebug          # version de test (≈ 70 Mo) : app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest      # tests unitaires et parcours d'écrans Robolectric
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-La variante *debug* s'installe sous l'identifiant `fr.mycopilot.app.debug` (à côté d'une future version *release*).
-Pour une version optimisée et signée : `./gradlew assembleRelease` avec votre configuration de signature.
+### Versions, signature et mises à jour sans perte
+
+* **Release** (`fr.mycopilot.app`) : code optimisé et réduit par R8, ressources inutilisées retirées.
+* **Debug** (`fr.mycopilot.app.debug`) : s'installe à côté de la release, pour tester.
+* Une mise à jour s'installe **par-dessus** l'application (données conservées) si elle est signée avec la même clé
+  et que son `versionCode` est supérieur ou égal (à augmenter dans `app/build.gradle.kts` à chaque version distribuée).
+  Les évolutions de la base passent par des migrations explicites : une mise à jour n'efface jamais les données.
+* **Clé de partage** : `app/debug.keystore` (clé de débogage Android standard, non secrète) est versionnée ; tout APK
+  compilé depuis ce dépôt, sur n'importe quel poste, met donc à jour le précédent. Sans configuration, la release est
+  aussi signée avec cette clé : pratique pour un usage personnel, pas pour une diffusion publique.
+* **Votre propre clé** (recommandé pour diffuser) : `outils/creer-cle-signature.sh` crée la clé et `keystore.properties`
+  (non versionnés, voir `keystore.properties.example`), ou utilisez les variables `MYCOPILOT_KEYSTORE`,
+  `MYCOPILOT_KEYSTORE_PASSWORD`, `MYCOPILOT_KEY_ALIAS`, `MYCOPILOT_KEY_PASSWORD`. Conservez la clé : sans elle, plus
+  aucune mise à jour possible. Changer de clé impose de désinstaller : faites d'abord une sauvegarde chiffrée.
 
 ## Vidéothèque et sites de formation intégrés
 
@@ -65,14 +78,17 @@ hors connexion.
 
 Pour vider sa tête quand trop de choses s'y bousculent : **tout sortir d'abord, trier ensuite**, un élément à la fois.
 
-Ouverture : bouton « Vider ma tête » de l'écran Aujourd'hui, tuile *Vide-tête* des Espaces, icône de la boîte de
-réception, bouton « 🧠 Vider » du widget, raccourci de l'icône de l'application (appui long), ou en disant
+Ouverture : bouton « Vider ma tête » de l'écran Aujourd'hui (et du bilan du soir), tuile *Vide-tête* des Espaces,
+icône de la boîte de réception, bouton « 🧠 Vider » du widget, raccourci de l'icône de l'application (appui long),
+**tuile des réglages rapides** « Vider ma tête » (ajout proposé dans Paramètres › Affichage), ou en disant
 « vider ma tête » à l'assistant (« vider ma tête : appeler Paul et réserver le train » ajoute directement les éléments).
 
-1. **Vider** — à la voix ou au clavier. La dictée est la même que pour la saisie des tâches : reconnaissance vocale
-   du système, en français, hors ligne si possible, déclenchée par un appui (aucune écoute en arrière-plan) et coupée
-   en mode professionnel confidentiel ou si la dictée est désactivée. Option **« Enchaîner les dictées »** : le micro
-   se relance après chaque phrase jusqu'à ce que vous disiez « c'est tout » ou fermiez la fenêtre. Des pistes
+1. **Vider** — à la voix ou au clavier. Par défaut, **dictée continue sans fenêtre** : un appui ouvre le micro, le
+   texte s'affiche pendant que vous parlez et chaque phrase est ajoutée dès que vous marquez une pause, jusqu'à
+   « c'est tout », deux silences d'affilée, 15 minutes ou la sortie de l'écran. Reconnaissance sur le téléphone
+   quand elle existe (sinon service de reconnaissance du système), aucune écoute en arrière-plan, aucun audio
+   conservé, micro coupé en mode professionnel confidentiel ou si la dictée est désactivée. En repli (ou au choix),
+   la fenêtre de dictée du système, avec l'option « Enchaîner les dictées ». Des pistes
    (travail, promesses, personnes, argent, santé, formation, soucis…) aident à ne rien oublier.
    Une dictée sans ponctuation est découpée automatiquement : « appeler le garage et puis acheter du pain et du lait
    j'ai peur de rater l'examen » donne trois éléments (« et puis », « ensuite », « je dois », « il faut », « j'ai
@@ -89,25 +105,78 @@ réception, bouton « 🧠 Vider » du widget, raccourci de l'icône de l'applic
 Les suggestions sont calculées sur l'appareil ; elles disparaissent si l'assistant est désactivé (le tri reste
 manuel).
 
+### Moment soucis et vide-tête du soir
+
+* **Moment soucis** (report des inquiétudes) : les soucis posés dans le vide-tête attendent sur l'écran *Moment
+  soucis* (Espaces, ou le compteur du bilan du soir). Chaque jour à l'heure choisie (18 h par défaut), un rappel
+  propose de les relire pendant 10 à 30 minutes, minuteur à l'appui ; pour chacun : **Apaisé**, **En faire une
+  tâche** ou **Toujours là**. Pas de rappel s'il n'y a rien à relire.
+* **Invitation du soir** (20 h 30 par défaut) : deux minutes pour vider sa tête, puis « Clore la journée » ; rien si
+  la journée est déjà close. Le bilan du soir propose aussi « Vider ma tête » juste avant « Clore la journée ».
+* Ces rappels respectent le mode Pause et les heures silencieuses (ils sont alors abandonnés, jamais reportés au
+  lendemain matin). Réglages : Paramètres › Rappels, ou en bas de l'écran Moment soucis.
+
+## Messages flottants
+
+Chaque message a ses **jours** (raccourcis En semaine / Week-end / Tous), ses **heures fixes** et ses **plages
+horaires** (« de 9 h à 12 h ») : une fois par plage à un moment variable, ou toutes les 30 min à 3 h ; un contexte de
+journée facultatif ; et son **affichage** : bannière au-dessus des applications, bannière **et** notification, ou
+notification seule (avec « Plus tard » et « STOP »). L'écran d'édition montre les cinq prochains passages.
+
+## Sauvegarde chiffrée et changement de téléphone
+
+Paramètres › Mes données › **Sauvegarde chiffrée et restauration** :
+
+* **Créer une sauvegarde** : toutes les données (espaces sensibles compris) et les réglages dans un fichier `.mcb`
+  chiffré par un mot de passe que vous choisissez (PBKDF2-SHA256, AES-256-GCM, fichier infalsifiable). Sans le mot de
+  passe, le fichier est illisible et ne peut pas être récupéré.
+* **Sauvegarde automatique chaque semaine** dans un dossier de votre choix (carte SD, Google Drive, OneDrive…), en
+  gardant les 2 à 12 plus récentes ; le mot de passe est conservé chiffré par le Keystore du téléphone ; notification
+  en cas d'échec.
+* **Restaurer** : résumé du contenu, confirmation, puis remplacement de toutes les données en une seule opération
+  (rien n'est modifié en cas d'erreur). Proposé aussi dès le premier lancement (« Vous changez de téléphone ? »).
+* Les identifiants des sites de formation ne sont **jamais** sauvegardés : ressaisissez-les sur un nouveau téléphone.
+
+## Agendas du téléphone (Google, Outlook…)
+
+Agenda › menu › *Agendas du téléphone*, ou Paramètres : après autorisation, vos rendez-vous synchronisés sur le
+téléphone (Google, Outlook/Exchange — option « Synchroniser les calendriers » de l'application Outlook —, Samsung…)
+apparaissent dans l'agenda, dans « Prochain rendez-vous » et comme créneaux occupés du plan de la journée. Choix des
+agendas un par un. **Lecture seule** : rien n'est modifié, copié, sauvegardé ni exporté ; un appui ouvre le rendez-vous
+dans votre application d'agenda.
+
+## Vidéos, tablette
+
+* Lecteur intégré : **image dans l'image** automatique quand vous quittez l'application pendant la lecture (ou bouton
+  dédié) ; la lecture s'arrête quand la petite fenêtre est fermée.
+* Sur tablette ou écran large : rail de navigation latéral et contenu centré.
+
+## IA locale (Gemini Nano) : non intégrée pour l'instant
+
+La bibliothèque ML Kit GenAI (Gemini Nano, version 1.0.0) a été évaluée : elle ne fonctionne que sur quelques
+téléphones récents équipés d'AICore, ne peut pas être testée ici, et ajoute des bibliothèques de journalisation de
+Google (Data Transport). La compréhension de la dictée reste donc assurée par l'analyseur français intégré, entièrement
+local et testé.
+
 ## Modules
 
 | Espace | Contenu (exigences) |
 |---|---|
 | Aujourd'hui | Contexte du jour, mode minimum, état du jour et mode d'accompagnement, priorités, proposition de plan, « Je suis bloqué », relances, clôture (DASH-01…06, EXEC-01/06, NC-03) |
 | Boîte de réception | Capture texte/dictée/partage Android/widget, classement assisté, recherche (TASK-01/02/10, UX-02) |
-| Vide-tête | Dictée enchaînée ou saisie libre, découpage automatique, tri guidé un élément à la fois, priorités du jour |
+| Vide-tête | Dictée continue sans fenêtre ou saisie libre, découpage automatique, tri guidé un élément à la fois, priorités du jour, moment soucis |
 | Assistant | Demande en langage naturel analysée **sur l'appareil**, propositions modifiables et annulables (VOICE-01…10, AI-01/03/04/05) |
 | Tâches et objectifs | Fiche complète, sous-tâches, premier pas, relances, récurrence, historique (TASK-03…08) |
 | Focus | Pomodoro et profils, minuteur persistant (notification, alarme exacte), distractions, bilan (POMO-01…09) |
 | Projets | Fiche, décisions, blocages avec historique, préparation de réunion, portefeuille (PRO-01/02/03/05/07) |
-| Agenda | Événements, rappels, import/export ICS (SERV-05) |
+| Agenda | Événements, rappels, import/export ICS, agendas du téléphone en lecture seule (SERV-05) |
 | Notes | Base de connaissances (SERV-01) |
 | NeuroCompass | Check-in facultatif, modes explicables, tendances descriptives, catalogue d'habitudes (NC-01…09, HAB-01…04) |
 | SelfControl | STOP et règle des 3 secondes, calme (respiration, ancrage…), journal protégé, Si… alors…, coach vocal volontaire (SC-01…13) |
-| Messages flottants | Bibliothèque, bannière au-dessus des applications ou notification de repli, plafonds et arbitrage (FLOAT-01…07) |
+| Messages flottants | Bibliothèque, jours et plages horaires, bannière et/ou notification, plafonds et arbitrage (FLOAT-01…07) |
 | Santé | Carnet protégé, traitements prescrits avec rappels (sans suggestion de dose), aide immédiate 15 / 112 / 3114 / 114 (HEALTH-01/02/04/05/07) |
 | Foyer | Listes, dépenses (HOME-02, FIN-02) |
-| Paramètres | Modules, semaine type, heures silencieuses, mode Pause, mode professionnel confidentiel, export JSON, suppression totale (UX-01, SEC-01…07) |
+| Paramètres | Modules, semaine type, heures silencieuses, mode Pause, moment soucis, mode professionnel confidentiel, sauvegarde chiffrée, export JSON, suppression totale (UX-01, SEC-01…07) |
 
 ## Architecture
 
@@ -117,11 +186,17 @@ manuel).
 * `notify/` : moteur de rappels avec arbitrage (heures silencieuses, Pause, focus, plafonds, pas de rafale après redémarrage).
 * `security/` : coffre d'identifiants (Keystore), déverrouillage, correspondance des domaines.
 * `video/` : préréglages des sites, scripts de remplissage, ouverture, métadonnées, recommandations.
+* `data/backup/` : format de sauvegarde chiffré, restauration transactionnelle, sauvegarde hebdomadaire.
+* `voice/` : dictée continue (règles testables indépendamment d'Android).
+* `calendar/` : lecture des agendas du téléphone (CalendarContract).
 
 ## Tests
 
-`./gradlew testDebugUnitTest` : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation sur la vraie
-base), planification, Pomodoro, coffre d'identifiants et domaines, scripts de remplissage, ouverture des vidéos et
-recommandations, et un test Robolectric qui ouvre chacun des écrans avec des données.
+`./gradlew testDebugUnitTest` (96 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
+sur la vraie base), dictée continue (règles, et parcours écran avec reconnaissance simulée), planification des messages
+flottants, migration de la base v1 → v2, sauvegarde (chiffrement, falsification, restauration complète, sauvegarde
+ancienne, rotation automatique), moment soucis et invitation du soir, agendas du téléphone (fournisseur simulé),
+planification, Pomodoro, coffre d'identifiants et domaines, scripts de remplissage, ouverture des vidéos, tablette,
+image dans l'image, tuile, et un test Robolectric qui ouvre chacun des écrans avec des données.
 Les scripts de remplissage ont en outre été vérifiés dans Chromium sur des formulaires types (formulaire classique,
 champs contrôlés de type React, inscription ignorée, connexion en deux étapes, champ masqué).

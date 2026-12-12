@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -117,15 +116,15 @@ fun FloatingMessageEditScreen(nav: NavController, id: Long) {
                 if (windows.isEmpty()) EmptyHint("Ajoutez une heure fixe ou une plage horaire.")
                 windows.forEachIndexed { i, w ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TimeButton(if (w.isFixed) "Heure" else "De", w.startMin, Modifier.weight(1f)) { v ->
+                        TimeButton(if (w.isFixed) "Heure" else "De", w.startMin, Modifier.weight(1f), clearable = false) { v ->
                             v ?: return@TimeButton
                             windows = windows.toMutableList().also { l -> l[i] = if (w.isFixed) TimeWindow(v, v) else TimeWindow(v, maxOf(w.endMin, v + 15).coerceAtMost(23 * 60 + 59)) }
                         }
-                        if (!w.isFixed) TimeButton("À", w.endMin, Modifier.weight(1f)) { v ->
+                        if (!w.isFixed) TimeButton("À", w.endMin, Modifier.weight(1f), clearable = false) { v ->
                             // Sans heure de fin, la plage redevient une heure fixe.
                             windows = windows.toMutableList().also { l -> l[i] = if (v == null || v <= w.startMin) TimeWindow(w.startMin, w.startMin) else TimeWindow(w.startMin, v) }
                         }
-                        IconButton(onClick = { windows = windows.filterIndexed { j, _ -> j != i } }) { Icon(Icons.Default.Close, "Retirer ce créneau") }
+                        IconButton(onClick = { windows = windows.filterIndexed { j, _ -> j != i } }) { Icon(Icons.Default.Delete, "Retirer ce créneau") }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

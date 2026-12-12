@@ -32,7 +32,7 @@ private val TILES = listOf(
     SpaceTile("Moment soucis", "Relire ses soucis, à heure fixe", Icons.Default.Schedule, "worries"),
     SpaceTile("Objectifs", "Résultats et jalons", Icons.Default.Flag, "goals"),
     SpaceTile("Projets", "Décisions, blocages, portefeuille", Icons.Default.Work, "projects", Module.PROJETS),
-    SpaceTile("Agenda", "Événements, import ICS", Icons.Default.CalendarMonth, "agenda"),
+    SpaceTile("Agenda", "Événements, Google, Outlook, ICS", Icons.Default.CalendarMonth, "agenda"),
     SpaceTile("Notes", "Base de connaissances", Icons.AutoMirrored.Filled.Notes, "notes"),
     SpaceTile("Focus", "Pomodoro et sessions", Icons.Default.Timer, "focus", Module.FOCUS),
     SpaceTile("Vidéothèque", "Cours et sites de formation", Icons.Default.VideoLibrary, "videos", Module.VIDEOTHEQUE),

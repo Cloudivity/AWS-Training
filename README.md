@@ -20,13 +20,16 @@ npm test         # scénarios de recette A1 à A8
 ## MY COPILOT — application Android
 
 Application Android (Kotlin, Jetpack Compose) issue du cahier des spécifications fonctionnelles MY COPILOT v1.1 :
-tâches, **vide-tête TDAH à la voix**, agenda, focus/Pomodoro, NeuroCompass, SelfControl, messages flottants, projets,
+tâches, **vide-tête TDAH à la voix** (dictée continue, moment soucis), agenda (et agendas Google/Outlook du téléphone),
+focus/Pomodoro, NeuroCompass, SelfControl, messages flottants (jours, plages horaires, notification), sauvegarde
+chiffrée, projets,
 foyer, carnet santé et vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
 AWS Skill Builder…) et de vos identifiants, chiffrés sur l'appareil.
 Le code et la documentation se trouvent dans [`mycopilot-android/`](mycopilot-android/README.md).
 
 ```bash
 cd mycopilot-android
+./gradlew assembleRelease      # version optimisée : app/build/outputs/apk/release/app-release.apk
 ./gradlew assembleDebug        # APK de test : app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest    # tests unitaires et test de navigation
 ```

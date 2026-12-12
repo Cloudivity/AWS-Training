@@ -245,7 +245,7 @@ fun DateButton(label: String, epochDay: Long?, modifier: Modifier = Modifier, on
 }
 
 @Composable
-fun TimeButton(label: String, minutes: Int?, modifier: Modifier = Modifier, onChange: (Int?) -> Unit) {
+fun TimeButton(label: String, minutes: Int?, modifier: Modifier = Modifier, clearable: Boolean = true, onChange: (Int?) -> Unit) {
     val ctx = LocalContext.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = {
@@ -254,7 +254,7 @@ fun TimeButton(label: String, minutes: Int?, modifier: Modifier = Modifier, onCh
         }, modifier = Modifier.weight(1f)) {
             Text("$label : " + (minutes?.let { Dates.formatTime(it) } ?: "aucune"), maxLines = 1)
         }
-        if (minutes != null) IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, "Effacer $label") }
+        if (clearable && minutes != null) IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, "Effacer $label") }
     }
 }
 

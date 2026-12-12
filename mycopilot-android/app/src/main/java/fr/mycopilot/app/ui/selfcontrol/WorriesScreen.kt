@@ -1,6 +1,7 @@
 package fr.mycopilot.app.ui.selfcontrol
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,7 +135,7 @@ fun WorriesScreen(nav: NavController) {
                         Text(j.note.ifBlank { j.thought }, style = MaterialTheme.typography.bodyLarge)
                         if (kept) {
                             Text("Gardé pour le prochain moment soucis.", style = MaterialTheme.typography.bodySmall)
-                        } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = {
                                 update(j.copy(success = true, behaviorAdopted = "Apaisé le ${Dates.formatDateTime(System.currentTimeMillis())}"), "Souci apaisé")
                             }) { Icon(Icons.Default.Check, null); Text(" Apaisé") }
