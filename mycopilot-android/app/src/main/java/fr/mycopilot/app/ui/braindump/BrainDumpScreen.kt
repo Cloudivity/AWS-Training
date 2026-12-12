@@ -1,8 +1,13 @@
 package fr.mycopilot.app.ui.braindump
 
+import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,6 +28,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -51,6 +57,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +86,7 @@ import fr.mycopilot.app.domain.FrenchText
 import fr.mycopilot.app.domain.ParserContext
 import fr.mycopilot.app.domain.TaskProposal
 import fr.mycopilot.app.domain.VoiceCommandParser
+import fr.mycopilot.app.voice.rememberContinuousDictation
 import fr.mycopilot.app.notify.ReminderKind
 import fr.mycopilot.app.ui.components.AppScreen
 import fr.mycopilot.app.ui.components.EmptyHint
@@ -322,6 +331,15 @@ fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String
         launchTick++
     }
 
+    // Dictée continue sans fenêtre (par défaut) ; la fenêtre du système reste le repli.
+    var continuous by remember { mutableStateOf(prefs.getBoolean("continuous", true)) }
+    var listeningPrompt by remember { mutableStateOf(GENERAL_PROMPT) }
+    val dictation = rememberContinuousDictation { addText(it) }
+    LaunchedEffect(dictation.lastStop) { dictation.lastStop?.let { feedback = it.message } }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) dictation.start() else { feedback = "Micro non autorisé : la fenêtre de dictée du système prend le relais."; launchVoice(listeningPrompt) }
+    }
+
     val voice = rememberVoiceInput(voicePrompt, onNoResult = {
         if (chainCount > 0) feedback = "Dictée terminée"
         chainCount = 0
@@ -340,6 +358,18 @@ fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String
         if (launchTick > 0) {
             if (chainCount > 0) delay(350)
             voice()
+        }
+    }
+
+    fun startDictation(prompt: String) {
+        listeningPrompt = prompt
+        chainCount = 0
+        when {
+            micBlocked -> voice() // affiche la raison (mode confidentiel ou dictée désactivée)
+            !continuous || !dictation.available() -> launchVoice(prompt)
+            dictation.listening -> Unit
+            dictation.hasPermission() -> dictation.start()
+            else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
     LaunchedEffect(Unit) {
@@ -397,28 +427,65 @@ fun BrainDumpScreen(nav: NavController, startVoice: Boolean, initialText: String
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledIconButton(onClick = { chainCount = 0; launchVoice(GENERAL_PROMPT) }, modifier = Modifier.size(104.dp)) {
-                            Icon(if (micBlocked) Icons.Default.MicOff else Icons.Default.Mic, "Dicter le vide-tête", Modifier.size(52.dp))
+                        FilledIconButton(
+                            onClick = { if (dictation.listening) dictation.stop() else startDictation(GENERAL_PROMPT) },
+                            modifier = Modifier.size(104.dp),
+                        ) {
+                            when {
+                                dictation.listening -> Icon(Icons.Default.Stop, "Terminer la dictée", Modifier.size(52.dp))
+                                micBlocked -> Icon(Icons.Default.MicOff, "Dicter le vide-tête", Modifier.size(52.dp))
+                                else -> Icon(Icons.Default.Mic, "Dicter le vide-tête", Modifier.size(52.dp))
+                            }
                         }
                         Text(
                             when {
                                 settings.confidentialPro -> "Micro coupé (mode professionnel confidentiel) : utilisez le clavier ci-dessous."
                                 !settings.voiceEnabled -> "Dictée désactivée dans les paramètres : utilisez le clavier ci-dessous."
+                                dictation.listening -> "Touchez pour terminer."
                                 else -> "Appuyez et parlez, comme pour dicter une tâche."
                             },
                             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                         )
                     }
-                    if (!micBlocked) LabeledSwitch(
-                        "Enchaîner les dictées", chain,
-                        "Le micro se relance après chaque phrase. Dites « c'est tout » ou fermez la fenêtre pour arrêter.",
-                    ) { chain = it; prefs.edit().putBoolean("chain", it).apply() }
+                    if (dictation.listening) SectionCard(container = MaterialTheme.colorScheme.primaryContainer) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                Modifier.size((14 + 18 * dictation.level).dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                            )
+                            Text("J'écoute… parlez librement", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { dictation.stop() }) { Text("Terminer") }
+                        }
+                        if (listeningPrompt != GENERAL_PROMPT) Text(listeningPrompt, style = MaterialTheme.typography.bodyMedium)
+                        if (dictation.partial.isNotBlank()) Text(dictation.partial, fontStyle = FontStyle.Italic)
+                        Text(
+                            "Chaque phrase est ajoutée dès que vous marquez une pause. Dites « c'est tout » pour terminer." +
+                                if (dictation.onDevice) " Reconnaissance sur le téléphone." else "",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (!micBlocked) {
+                        LabeledSwitch(
+                            "Dictée continue, sans fenêtre", continuous,
+                            "Le micro reste ouvert sur cet écran jusqu'à « c'est tout », un long silence ou 15 minutes.",
+                        ) { on ->
+                            if (!on) dictation.stop()
+                            continuous = on; prefs.edit().putBoolean("continuous", on).apply()
+                        }
+                        if (!continuous) LabeledSwitch(
+                            "Enchaîner les dictées", chain,
+                            "La fenêtre de dictée se rouvre après chaque phrase. Dites « c'est tout » ou fermez-la pour arrêter.",
+                        ) { chain = it; prefs.edit().putBoolean("chain", it).apply() }
+                    }
                     feedback?.let { Pill(it, Icons.Default.Check) }
+                    if (!dictation.listening && dictation.lastStop?.fallback == true && !micBlocked) {
+                        OutlinedButton(onClick = { launchVoice(listeningPrompt) }) { Icon(Icons.Default.Mic, null); Text("  Utiliser la fenêtre de dictée") }
+                    }
 
                     val prompt = BrainDump.prompts[promptIdx % BrainDump.prompts.size]
                     SectionCard("Piste : ${prompt.theme}", trailing = { TextButton(onClick = { promptIdx++ }) { Text("Autre piste") } }) {
                         Text(prompt.question)
-                        if (!micBlocked) OutlinedButton(onClick = { chainCount = 0; launchVoice(prompt.question) }) {
+                        if (!micBlocked) OutlinedButton(onClick = { startDictation(prompt.question) }) {
                             Icon(Icons.Default.Mic, null); Text("  Dicter sur ce thème")
                         }
                     }
