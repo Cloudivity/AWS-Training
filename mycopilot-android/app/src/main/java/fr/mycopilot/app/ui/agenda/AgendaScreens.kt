@@ -3,6 +3,7 @@ package fr.mycopilot.app.ui.agenda
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,8 @@ fun AgendaScreen(nav: NavController) {
     val to = Dates.at(LocalDate.ofEpochDay(start + 7), 0)
     val events by remember(start) { c.db.events().observeBetween(from, to) }.collectAsStateWithLifecycle(emptyList())
     val tasks by c.db.tasks().observeOpen().collectAsStateWithLifecycle(emptyList())
+    val device by remember(start) { c.deviceCalendar.observe(from, to) }.collectAsStateWithLifecycle(emptyList())
+    val settings by c.settings.state.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -85,6 +88,7 @@ fun AgendaScreen(nav: NavController) {
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text("Importer un fichier ICS") }, onClick = { menu = false; importer.launch(arrayOf("text/calendar", "text/*", "application/octet-stream")) })
             DropdownMenuItem(text = { Text("Exporter au format ICS") }, onClick = { menu = false; exporter.launch("mycopilot-agenda.ics") })
+            DropdownMenuItem(text = { Text("Agendas du téléphone (Google, Outlook…)") }, onClick = { menu = false; nav.go("deviceCalendars") })
         }
     }, fab = {
         ExtendedFloatingActionButton(onClick = { nav.go("event/0?day=$start") }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Événement") })
@@ -96,16 +100,38 @@ fun AgendaScreen(nav: NavController) {
                 TextButton(onClick = { start = Dates.todayEpoch() }) { Text("Aujourd'hui") }
                 IconButton(onClick = { start += 7 }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "Semaine suivante") }
             }
+            if (!settings.deviceCalendarEnabled) {
+                TextButton(onClick = { nav.go("deviceCalendars") }) { Text("Afficher aussi vos agendas Google, Outlook… (lecture seule)") }
+            }
+            val localUids = events.mapNotNull { it.uid }.toSet()
+            val deviceShown = device.filter { it.uid == null || it.uid !in localUids }
             (0 until 7).forEach { offset ->
                 val day = start + offset
                 val dayStart = Dates.at(LocalDate.ofEpochDay(day), 0)
                 val dayEnd = Dates.at(LocalDate.ofEpochDay(day + 1), 0)
                 val dayEvents = events.filter { it.start < dayEnd && it.end >= dayStart }
                 val dayTasks = tasks.filter { it.dueDate == day }
+                val dayDevice = deviceShown.filter { it.occursOn(day) }
                 SectionCard(Dates.formatLongDay(LocalDate.ofEpochDay(day)), trailing = {
                     IconButton(onClick = { nav.go("event/0?day=$day") }) { Icon(Icons.Default.Add, "Ajouter") }
                 }) {
-                    if (dayEvents.isEmpty() && dayTasks.isEmpty()) EmptyHint("Libre")
+                    if (dayEvents.isEmpty() && dayTasks.isEmpty() && dayDevice.isEmpty()) EmptyHint("Libre")
+                    dayDevice.forEach { e ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { runCatching { ctx.startActivity(c.deviceCalendar.viewIntent(e)) } },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (e.allDay) "Journée" else "${Dates.formatClock(e.start)}–${Dates.formatClock(e.end)}",
+                                Modifier.width(110.dp), style = MaterialTheme.typography.labelLarge,
+                            )
+                            Box(Modifier.size(8.dp).background(androidx.compose.ui.graphics.Color(e.color or 0xFF000000.toInt()), androidx.compose.foundation.shape.CircleShape))
+                            Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                                Text(e.title)
+                                Text(listOf(e.location, e.calendarName).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     dayEvents.forEach { e ->
                         Row(Modifier.fillMaxWidth().clickable { nav.go("event/${e.id}") }) {
                             Text("${Dates.formatClock(e.start)}–${Dates.formatClock(e.end)}", Modifier.width(110.dp), style = MaterialTheme.typography.labelLarge)

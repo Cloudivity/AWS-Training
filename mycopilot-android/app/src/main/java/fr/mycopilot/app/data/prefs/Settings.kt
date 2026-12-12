@@ -62,6 +62,9 @@ data class AppSettings(
     /** Invitation du soir à vider sa tête avant de clore la journée. */
     val eveningDumpEnabled: Boolean = true,
     val eveningDumpMin: Int = 20 * 60 + 30,
+    /** Agendas du téléphone (Google, Outlook…) affichés en lecture seule ; ensemble vide = tous. */
+    val deviceCalendarEnabled: Boolean = false,
+    val deviceCalendars: Set<Long> = emptySet(),
 ) {
     fun focusConfig(): FocusConfig = FocusConfig(
         focusMin = focusMin, shortBreakMin = shortBreakMin, longBreakMin = longBreakMin,
@@ -126,6 +129,7 @@ class SettingsStore(context: Context) {
         put("historyRetentionDays", s.historyRetentionDays); put("theme", s.theme)
         put("worryEnabled", s.worryEnabled); put("worryMin", s.worryMin); put("worryDurationMin", s.worryDurationMin)
         put("eveningDumpEnabled", s.eveningDumpEnabled); put("eveningDumpMin", s.eveningDumpMin)
+        put("deviceCalendarEnabled", s.deviceCalendarEnabled); put("deviceCalendars", s.deviceCalendars.joinToString(","))
     }.toString()
 
     private fun fromJson(json: String): AppSettings {
@@ -165,6 +169,8 @@ class SettingsStore(context: Context) {
             worryDurationMin = o.optInt("worryDurationMin", d.worryDurationMin),
             eveningDumpEnabled = o.optBoolean("eveningDumpEnabled", d.eveningDumpEnabled),
             eveningDumpMin = o.optInt("eveningDumpMin", d.eveningDumpMin),
+            deviceCalendarEnabled = o.optBoolean("deviceCalendarEnabled", d.deviceCalendarEnabled),
+            deviceCalendars = o.optString("deviceCalendars", "").split(',').mapNotNull { it.trim().toLongOrNull() }.toSet(),
         )
     }
 }

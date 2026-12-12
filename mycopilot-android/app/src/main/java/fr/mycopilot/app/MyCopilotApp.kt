@@ -49,6 +49,8 @@ class AppContainer(app: Application) {
     /** Espaces sensibles (santé, finances, journal). */
     val sensitiveLock = UnlockSession { settings.value.lockSensitive to 5 }
 
+    val deviceCalendar = fr.mycopilot.app.calendar.DeviceCalendar(app, settings)
+
     val incoming = MutableStateFlow<IncomingAction?>(null)
 
     /** Demande d'ouverture du bilan « Clore la journée » (depuis l'invitation du soir). */

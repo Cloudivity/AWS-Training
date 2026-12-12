@@ -87,6 +87,8 @@ fun TodayScreen(nav: NavController) {
     val tasks by c.db.tasks().observeOpen().collectAsStateWithLifecycle(emptyList())
     val events by c.db.events().observeBetween(dayStart, dayStart + 86_400_000L).collectAsStateWithLifecycle(emptyList())
     val upcoming by c.db.events().observeUpcoming(System.currentTimeMillis(), 1).collectAsStateWithLifecycle(emptyList())
+    // Agendas du téléphone (lecture seule) : aujourd'hui pour le plan, sept jours pour le prochain rendez-vous.
+    val deviceWeek by remember(todayEpoch) { c.deviceCalendar.observe(dayStart, dayStart + 7 * 86_400_000L) }.collectAsStateWithLifecycle(emptyList())
     val doneToday by c.db.tasks().observeCompletedBetween(dayStart, dayStart + 86_400_000L).collectAsStateWithLifecycle(emptyList())
     val blockers by c.db.projects().observeOpenBlockers().collectAsStateWithLifecycle(emptyList())
     val pendingDecisions by c.db.projects().observePendingDecisions().collectAsStateWithLifecycle(emptyList())
@@ -122,11 +124,13 @@ fun TodayScreen(nav: NavController) {
     }
 
     fun buildPlan(): DayPlan {
+        val localUids = events.mapNotNull { it.uid }.toSet()
         val busy = events.map {
             val s = if (Dates.epochDayOf(it.start) < todayEpoch) 0 else Dates.minutesOfDay(it.start)
             val e = if (Dates.epochDayOf(it.end) > todayEpoch) 24 * 60 else Dates.minutesOfDay(it.end)
             Busy(it.title, s, e)
         }.toMutableList()
+        busy += deviceWeek.filter { it.uid == null || it.uid !in localUids }.mapNotNull { it.busyOn(todayEpoch) }
         if (context == DayContext.TELETRAVAIL || context == DayContext.SUR_SITE) busy += Busy("Pause déjeuner", 12 * 60, 13 * 60, BusyKind.PROTEGE)
         if (context == DayContext.SUR_SITE) {
             busy += Busy("Trajet (indicatif)", settings.dayStartMin, settings.dayStartMin + 20, BusyKind.TRAJET)
@@ -195,8 +199,16 @@ fun TodayScreen(nav: NavController) {
             if (support != SupportMode.PAUSE) {
                 // Prochain rendez-vous
                 val next = upcoming.firstOrNull()
+                val nowMs = System.currentTimeMillis()
+                val nextDevice = deviceWeek.firstOrNull { !it.allDay && it.start > nowMs && it.uid?.let { u -> u == next?.uid } != true }
                 SectionCard("Prochain rendez-vous", trailing = { TextButton(onClick = { nav.go("agenda") }) { Text("Agenda") } }) {
-                    if (next == null) EmptyHint("Aucun rendez-vous à venir.")
+                    if (nextDevice != null && (next == null || nextDevice.start < next.start)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Event, null)
+                            Text("  ${Dates.relativeDay(Dates.epochDayOf(nextDevice.start))} ${Dates.formatClock(nextDevice.start)} · ${nextDevice.title}", fontWeight = FontWeight.Medium)
+                        }
+                        Text(listOf(nextDevice.location, nextDevice.calendarName).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                    } else if (next == null) EmptyHint("Aucun rendez-vous à venir.")
                     else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Event, null)

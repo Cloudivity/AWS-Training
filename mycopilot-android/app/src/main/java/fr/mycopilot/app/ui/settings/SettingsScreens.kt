@@ -113,6 +113,14 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
 
+            SectionCard("Agendas du téléphone") {
+                Text(
+                    if (s.deviceCalendarEnabled) "Rendez-vous Google, Outlook… affichés en lecture seule." else "Afficher vos rendez-vous Google, Outlook… en lecture seule.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = { nav.go("deviceCalendars") }) { Icon(Icons.Default.CalendarMonth, null); Text(" Choisir les agendas") }
+            }
+
             // ------------------------------------------------------------------ Focus
             SectionCard("Pomodoro par défaut") {
                 Text("Concentration", style = MaterialTheme.typography.labelLarge)

@@ -207,6 +207,7 @@ private fun MainNav(container: AppContainer) {
                 composable("search") { SearchScreen(nav) }
                 composable("settings") { SettingsScreen(nav) }
                 composable("activity") { ActivityLogScreen(nav) }
+                composable("deviceCalendars") { fr.mycopilot.app.ui.agenda.DeviceCalendarsScreen(nav) }
                 composable("worries") { fr.mycopilot.app.ui.selfcontrol.WorriesScreen(nav) }
                 composable("backup") { fr.mycopilot.app.ui.settings.BackupScreen(nav) }
 
