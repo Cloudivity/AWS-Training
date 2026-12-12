@@ -1,0 +1,275 @@
+package fr.mycopilot.app.notify
+
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
+import androidx.core.app.NotificationCompat
+import fr.mycopilot.app.data.db.AppDatabase
+import fr.mycopilot.app.data.db.DeliveryOutcome
+import fr.mycopilot.app.data.db.EventEntity
+import fr.mycopilot.app.data.db.FloatingMessageEntity
+import fr.mycopilot.app.data.db.HistoryEntity
+import fr.mycopilot.app.data.db.ReminderDeliveryEntity
+import fr.mycopilot.app.data.db.TaskEntity
+import fr.mycopilot.app.data.db.TaskStatus
+import fr.mycopilot.app.data.db.TreatmentEntity
+import fr.mycopilot.app.data.db.VideoEntity
+import fr.mycopilot.app.data.prefs.SettingsStore
+import fr.mycopilot.app.domain.Dates
+import fr.mycopilot.app.domain.DayDefaults
+import fr.mycopilot.app.focus.FocusController
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlin.random.Random
+
+enum class ReminderKind(val code: Int) { TASK(1), FOLLOWUP(2), EVENT(3), FLOAT(4), TREATMENT(5), VIDEO(6) }
+
+/** Décision d'arbitrage d'un rappel (AUTO-03, FLOAT-06, POMO-06). */
+sealed interface Gate {
+    data object Deliver : Gate
+    data class Defer(val until: Long, val reason: String) : Gate
+    data class Drop(val reason: String) : Gate
+}
+
+/**
+ * Programmation et arbitrage des rappels. Après redémarrage ou absence, seules les prochaines occurrences
+ * sont recalculées : les rappels anciens ne sont jamais rejoués en rafale (AUTO-04, FLOAT-07).
+ */
+class ReminderEngine(
+    private val ctx: Context,
+    private val db: AppDatabase,
+    private val settings: SettingsStore,
+    private val alarms: AlarmScheduler,
+    private val notifier: Notifier,
+    private val focus: FocusController,
+) {
+    private val counters = ctx.getSharedPreferences("reminder_counters", Context.MODE_PRIVATE)
+
+    private fun requestCode(kind: ReminderKind, id: Long) = kind.code * 10_000_000 + (id % 10_000_000).toInt()
+
+    private fun intent(kind: ReminderKind, id: Long, deferred: Boolean = false) =
+        Intent(ctx, ReminderReceiver::class.java)
+            .setAction(ReminderReceiver.ACTION_FIRE)
+            .setData(android.net.Uri.parse("mycopilot://reminder/${kind.name}/$id"))
+            .putExtra("kind", kind.name).putExtra("id", id).putExtra("deferred", deferred)
+
+    private fun set(kind: ReminderKind, id: Long, at: Long, deferred: Boolean = false) {
+        if (at <= System.currentTimeMillis()) return
+        alarms.set(requestCode(kind, id), at, intent(kind, id, deferred))
+    }
+
+    fun cancel(kind: ReminderKind, id: Long) = alarms.cancel(requestCode(kind, id), intent(kind, id))
+
+    /* ------------------------------- Programmation ------------------------------- */
+
+    fun scheduleTask(t: TaskEntity) {
+        cancel(ReminderKind.TASK, t.id); cancel(ReminderKind.FOLLOWUP, t.id)
+        if (!t.status.isOpen) return
+        if (t.dueDate != null && t.dueTime != null) set(ReminderKind.TASK, t.id, Dates.at(LocalDate.ofEpochDay(t.dueDate), t.dueTime))
+        if (t.followUpDate != null && !t.followUpSuspended) {
+            set(ReminderKind.FOLLOWUP, t.id, Dates.at(LocalDate.ofEpochDay(t.followUpDate), settings.value.dayStartMin + 60))
+        }
+    }
+
+    fun scheduleEvent(e: EventEntity) {
+        cancel(ReminderKind.EVENT, e.id)
+        e.reminderMin?.let { set(ReminderKind.EVENT, e.id, e.start - it * 60_000L) }
+    }
+
+    fun scheduleVideo(v: VideoEntity) {
+        cancel(ReminderKind.VIDEO, v.id)
+        v.reviewDate?.let { set(ReminderKind.VIDEO, v.id, Dates.at(LocalDate.ofEpochDay(it), settings.value.dayStartMin + 30)) }
+    }
+
+    fun scheduleTreatment(t: TreatmentEntity) {
+        cancel(ReminderKind.TREATMENT, t.id)
+        val time = t.reminderTime ?: return
+        if (!t.active) return
+        val today = Dates.today()
+        val todayAt = Dates.at(today, time)
+        set(ReminderKind.TREATMENT, t.id, if (todayAt > System.currentTimeMillis()) todayAt else Dates.at(today.plusDays(1), time))
+    }
+
+    fun scheduleFloating(m: FloatingMessageEntity) {
+        cancel(ReminderKind.FLOAT, m.id)
+        nextFloatingAt(m, System.currentTimeMillis())?.let { set(ReminderKind.FLOAT, m.id, it) }
+    }
+
+    /** Prochaine occurrence : heure fixe + fenêtre semi-aléatoire bornée, jours choisis (FLOAT-04). */
+    fun nextFloatingAt(m: FloatingMessageEntity, now: Long): Long? {
+        if (!m.enabled) return null
+        val time = m.timeMinutes ?: return null
+        val days = m.days.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..7 }?.let { d -> DayOfWeek.of(d) } }.toSet()
+        if (days.isEmpty()) return null
+        var day = Dates.today()
+        repeat(8) {
+            if (day.dayOfWeek in days) {
+                val jitter = if (m.jitterMin > 0) Random.nextInt(0, m.jitterMin + 1) else 0
+                val at = Dates.at(day, time + jitter)
+                if (at > now) return at
+            }
+            day = day.plusDays(1)
+        }
+        return null
+    }
+
+    suspend fun rescheduleAll() {
+        db.tasks().openTasks().forEach { scheduleTask(it) }
+        db.events().upcoming(System.currentTimeMillis()).forEach { scheduleEvent(it) }
+        db.selfControl().messages().forEach { scheduleFloating(it) }
+        db.health().treatmentsWithReminder().forEach { scheduleTreatment(it) }
+        db.videos().withReviewDate().filter { (it.reviewDate ?: 0) >= Dates.todayEpoch() }.forEach { scheduleVideo(it) }
+    }
+
+    /* --------------------------------- Arbitrage --------------------------------- */
+
+    private fun todayKey() = "count_${Dates.todayEpoch()}"
+    private fun deliveredToday() = counters.getInt(todayKey(), 0)
+    private fun floatingToday() = counters.getInt("float_${Dates.todayEpoch()}", 0)
+    private fun countDelivery(floating: Boolean) {
+        counters.edit().putInt(todayKey(), deliveredToday() + 1).apply()
+        if (floating) counters.edit().putInt("float_${Dates.todayEpoch()}", floatingToday() + 1).putLong("last_float", System.currentTimeMillis()).apply()
+    }
+
+    fun gate(kind: ReminderKind, now: Long): Gate {
+        val s = settings.value
+        if (kind == ReminderKind.TREATMENT) return Gate.Deliver // rappel critique configuré localement
+        if (kind == ReminderKind.EVENT) return if (s.isPaused(now)) Gate.Drop("mode Pause") else Gate.Deliver
+        if (s.isPaused(now)) return if (kind == ReminderKind.FLOAT) Gate.Drop("mode Pause") else Gate.Defer(s.pauseUntil + 60_000, "mode Pause")
+        if (s.inQuietHours(Dates.minutesOfDay(now))) {
+            if (kind == ReminderKind.FLOAT) return Gate.Drop("heures silencieuses")
+            val today = Dates.today()
+            val endToday = Dates.at(today, s.quietEndMin)
+            return Gate.Defer(if (endToday > now) endToday else Dates.at(today.plusDays(1), s.quietEndMin), "heures silencieuses")
+        }
+        if (focus.isFocusActive()) {
+            val end = focus.focusEndsAt() ?: (now + 25 * 60_000L)
+            return Gate.Defer(end + 60_000, "bloc de concentration en cours")
+        }
+        if (deliveredToday() >= s.maxNotificationsPerDay) return Gate.Drop("plafond quotidien atteint")
+        if (kind == ReminderKind.FLOAT) {
+            if (!s.floatingEnabled) return Gate.Drop("messages flottants désactivés")
+            if (floatingToday() >= s.floatingMaxPerDay) return Gate.Drop("plafond quotidien des messages flottants")
+            val last = counters.getLong("last_float", 0)
+            if (now - last < s.floatingMinGapMin * 60_000L) return Gate.Defer(last + s.floatingMinGapMin * 60_000L, "délai minimum entre messages")
+        }
+        return Gate.Deliver
+    }
+
+    /* --------------------------------- Exécution --------------------------------- */
+
+    suspend fun fire(kind: ReminderKind, id: Long, deferred: Boolean) {
+        val now = System.currentTimeMillis()
+        when (val g = gate(kind, now)) {
+            is Gate.Drop -> {
+                log(kind, id, "non affiché (${g.reason})", DeliveryOutcome.IGNORE)
+                rescheduleRecurring(kind, id)
+            }
+            is Gate.Defer -> {
+                if (deferred) { // un seul report : pas de boucle (AUTO-03)
+                    log(kind, id, "abandonné après report (${g.reason})", DeliveryOutcome.IGNORE)
+                    rescheduleRecurring(kind, id)
+                } else {
+                    log(kind, id, "différé (${g.reason})", DeliveryOutcome.DIFFERE)
+                    set(kind, id, g.until, deferred = true)
+                }
+            }
+            Gate.Deliver -> {
+                deliver(kind, id)
+                rescheduleRecurring(kind, id)
+            }
+        }
+    }
+
+    private suspend fun rescheduleRecurring(kind: ReminderKind, id: Long) {
+        when (kind) {
+            ReminderKind.FLOAT -> db.selfControl().message(id)?.let { scheduleFloating(it) }
+            ReminderKind.TREATMENT -> db.health().treatmentsWithReminder().firstOrNull { it.id == id }?.let { scheduleTreatment(it) }
+            else -> Unit
+        }
+    }
+
+    private suspend fun log(kind: ReminderKind, id: Long, text: String, outcome: DeliveryOutcome) {
+        db.history().insert(HistoryEntity(entityType = "rappel_${kind.name.lowercase()}", entityId = id, text = text, automatic = true))
+        if (kind == ReminderKind.FLOAT) db.selfControl().insertDelivery(ReminderDeliveryEntity(messageId = id, label = "Message $id", outcome = outcome))
+    }
+
+    private fun notificationId(kind: ReminderKind, id: Long) = requestCode(kind, id)
+
+    private fun taskAction(label: String, action: String, id: Long, code: Int) = NotificationCompat.Action(
+        0, label,
+        PendingIntent.getBroadcast(
+            ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(action).putExtra("id", id)
+                .setData(android.net.Uri.parse("mycopilot://task/$action/$id")),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        ),
+    )
+
+    private suspend fun deliver(kind: ReminderKind, id: Long) {
+        val nid = notificationId(kind, id)
+        when (kind) {
+            ReminderKind.TASK, ReminderKind.FOLLOWUP -> {
+                val t = db.tasks().get(id) ?: return
+                if (!t.status.isOpen) return
+                if (kind == ReminderKind.FOLLOWUP && t.followUpSuspended) return
+                val text = when {
+                    t.ignoredCount >= 3 -> "« ${t.title} » a été reportée ${t.ignoredCount} fois. Revoir son utilité, la découper ou l'annuler ?"
+                    kind == ReminderKind.FOLLOWUP -> "Relance : ${t.title}" + (t.waitingFor.takeIf { it.isNotBlank() }?.let { " (attendu de $it)" } ?: "")
+                    else -> t.title + (t.firstStep.takeIf { it.isNotBlank() }?.let { "\nPremier pas : $it" } ?: "")
+                }
+                val b = notifier.builder(Channels.RAPPELS, if (kind == ReminderKind.FOLLOWUP) "Relance" else "Rappel", text, sensitive = t.space.sensitive || t.space.name == "TRAVAIL")
+                    .setContentIntent(notifier.openAppIntent("task/${t.id}", nid))
+                if (t.ignoredCount < 3) {
+                    b.addAction(taskAction("Fait", ReminderReceiver.ACTION_TASK_DONE, t.id, nid + 1))
+                    b.addAction(taskAction("Plus tard", ReminderReceiver.ACTION_TASK_SNOOZE, t.id, nid + 2))
+                }
+                if (notifier.post(nid, b)) countDelivery(false)
+                log(kind, id, "rappel affiché", DeliveryOutcome.NOTIFICATION)
+            }
+            ReminderKind.EVENT -> {
+                val e = db.events().get(id) ?: return
+                val text = "${Dates.formatClock(e.start)} · ${e.title}" + (e.communicationIntent.takeIf { it.isNotBlank() }?.let { "\nIntention : $it" } ?: "")
+                if (notifier.post(nid, notifier.builder(Channels.RAPPELS, "Bientôt", text).setContentIntent(notifier.openAppIntent("agenda", nid)))) countDelivery(false)
+            }
+            ReminderKind.VIDEO -> {
+                val v = db.videos().get(id) ?: return
+                if (notifier.post(nid, notifier.builder(Channels.RAPPELS, "Vidéo à revoir", v.title).setContentIntent(notifier.openAppIntent("video/${v.id}", nid)))) countDelivery(false)
+            }
+            ReminderKind.TREATMENT -> {
+                val t = db.health().treatmentsWithReminder().firstOrNull { it.id == id } ?: return
+                // Texte neutre : aucune donnée de santé sur l'écran verrouillé.
+                notifier.post(nid, notifier.builder(Channels.CRITIQUES, "Rappel personnel", "Rappel configuré : ${t.name}").setContentIntent(notifier.openAppIntent("health", nid)))
+            }
+            ReminderKind.FLOAT -> {
+                val m = db.selfControl().message(id) ?: return
+                showFloating(m.id, m.text)
+                db.selfControl().upsertMessage(m.copy(shownCount = m.shownCount + 1))
+            }
+        }
+    }
+
+    /** FLOAT-02 : bannière par-dessus les autres applications si autorisée, sinon notification de repli. */
+    fun showFloating(id: Long?, text: String, preview: Boolean = false) {
+        val s = settings.value
+        val locked = ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val overlayOk = AndroidSettings.canDrawOverlays(ctx) && !locked
+        if (overlayOk) {
+            FloatingOverlay.show(ctx, id, text, s.floatingDurationSec, s.floatingTop, s.floatingTextSp, s.floatingVibrate)
+            if (!preview) countDelivery(true)
+        } else {
+            val b = notifier.builder(Channels.FLOTTANTS, "Intention", text, sensitive = true)
+                .setContentIntent(notifier.openAppIntent("selfcontrol", 9000 + (id ?: 0L).toInt()))
+                .setTimeoutAfter(30 * 60_000L)
+            if (notifier.post(8000 + (id ?: 0L).toInt(), b) && !preview) countDelivery(true)
+        }
+    }
+
+    /** Rappel ponctuel « dans N minutes » pour un message reporté. */
+    fun snoozeFloating(id: Long, minutes: Int) = set(ReminderKind.FLOAT, id, System.currentTimeMillis() + minutes * 60_000L, deferred = true)
+
+    companion object {
+        fun weekDefaults() = DayDefaults.DEFAULT_WEEK
+    }
+}

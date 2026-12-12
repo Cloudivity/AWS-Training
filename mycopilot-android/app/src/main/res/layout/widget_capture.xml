@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:padding="4dp">
+    <TextView android:id="@+id/w_capture" style="@style/WidgetButton" android:text="＋ Capturer" android:contentDescription="Capturer une idée ou une tâche" />
+    <TextView android:id="@+id/w_voice" style="@style/WidgetButton" android:text="🎙 Dicter" android:contentDescription="Dicter une commande" />
+    <TextView android:id="@+id/w_focus" style="@style/WidgetButton" android:text="⏱ Focus" android:contentDescription="Ouvrir le minuteur" />
+    <TextView android:id="@+id/w_stop" style="@style/WidgetButton" android:text="✋ STOP" android:contentDescription="Ouvrir l'exercice STOP" />
+</LinearLayout>

@@ -16,3 +16,17 @@ npm test         # scénarios de recette A1 à A8
 | Accueil (tableau de bord) | Portefeuille | Séances et planification |
 |---|---|---|
 | ![Tableau de bord](captures/1-accueil-tableau-de-bord.png) | ![Portefeuille](captures/2-portefeuille.png) | ![Séances](captures/3-seances-et-planification.png) |
+
+## MY COPILOT — application Android
+
+Application Android (Kotlin, Jetpack Compose) issue du cahier des spécifications fonctionnelles MY COPILOT v1.1 :
+tâches, agenda, focus/Pomodoro, NeuroCompass, SelfControl, messages flottants, projets, foyer, carnet santé et
+vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
+AWS Skill Builder…) et de vos identifiants, chiffrés sur l'appareil.
+Le code et la documentation se trouvent dans [`mycopilot-android/`](mycopilot-android/README.md).
+
+```bash
+cd mycopilot-android
+./gradlew assembleDebug        # APK de test : app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # tests unitaires et test de navigation
+```

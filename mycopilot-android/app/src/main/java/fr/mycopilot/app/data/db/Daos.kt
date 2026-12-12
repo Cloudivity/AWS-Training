@@ -52,6 +52,8 @@ interface TaskDao {
 interface GoalDao {
     @Query("SELECT * FROM goals ORDER BY achieved, dueDate") fun observeAll(): Flow<List<GoalEntity>>
     @Query("SELECT * FROM goals WHERE id = :id") fun observe(id: Long): Flow<GoalEntity?>
+    @Query("SELECT * FROM goals WHERE id = :id") suspend fun get(id: Long): GoalEntity?
+    @Query("SELECT * FROM goals WHERE achieved = 0") suspend fun active(): List<GoalEntity>
     @Upsert suspend fun upsert(g: GoalEntity): Long
     @Delete suspend fun delete(g: GoalEntity)
 }
@@ -89,6 +91,7 @@ interface EventDao {
     suspend fun between(from: Long, to: Long): List<EventEntity>
 
     @Query("SELECT * FROM events WHERE start >= :from ORDER BY start") suspend fun upcoming(from: Long): List<EventEntity>
+    @Query("SELECT * FROM events WHERE `end` >= :from ORDER BY start LIMIT :limit") fun observeUpcoming(from: Long, limit: Int = 50): Flow<List<EventEntity>>
     @Query("SELECT * FROM events ORDER BY start") suspend fun all(): List<EventEntity>
     @Query("SELECT * FROM events WHERE id = :id") suspend fun get(id: Long): EventEntity?
     @Upsert suspend fun upsert(e: EventEntity): Long
@@ -100,6 +103,10 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE archived = :archived ORDER BY name") fun observe(archived: Boolean = false): Flow<List<ProjectEntity>>
     @Query("SELECT * FROM projects ORDER BY name") suspend fun all(): List<ProjectEntity>
     @Query("SELECT * FROM projects WHERE id = :id") fun observeOne(id: Long): Flow<ProjectEntity?>
+    @Query("SELECT * FROM projects WHERE id = :id") suspend fun get(id: Long): ProjectEntity?
+    @Query("SELECT * FROM decisions WHERE id = :id") suspend fun decision(id: Long): DecisionEntity?
+    @Query("SELECT * FROM blockers WHERE id = :id") suspend fun blocker(id: Long): BlockerEntity?
+    @Query("SELECT * FROM decisions WHERE status = 'PROPOSEE' ORDER BY date DESC") fun observePendingDecisions(): Flow<List<DecisionEntity>>
     @Upsert suspend fun upsert(p: ProjectEntity): Long
 
     @Query("SELECT * FROM decisions WHERE projectId = :projectId ORDER BY date DESC") fun observeDecisions(projectId: Long): Flow<List<DecisionEntity>>
@@ -129,6 +136,7 @@ interface FocusDao {
     @Query("SELECT * FROM focus_sessions ORDER BY startedAt DESC LIMIT 100") fun observeRecent(): Flow<List<FocusSessionEntity>>
     @Query("SELECT * FROM focus_sessions WHERE startedAt >= :from ORDER BY startedAt") fun observeSince(from: Long): Flow<List<FocusSessionEntity>>
     @Query("SELECT * FROM focus_sessions WHERE id = :id") suspend fun get(id: Long): FocusSessionEntity?
+    @Query("SELECT * FROM focus_sessions WHERE status != 'EN_COURS' ORDER BY startedAt DESC LIMIT 1") fun observeLastFinished(): Flow<FocusSessionEntity?>
     @Upsert suspend fun upsert(s: FocusSessionEntity): Long
 }
 
@@ -179,6 +187,7 @@ interface SelfControlDao {
     @Query("SELECT * FROM journal WHERE kind = :kind AND (note LIKE '%' || :q || '%' OR context LIKE '%' || :q || '%' OR emotion LIKE '%' || :q || '%' OR thought LIKE '%' || :q || '%') ORDER BY at DESC")
     fun searchJournal(kind: JournalKind, q: String): Flow<List<JournalEntity>>
     @Query("SELECT * FROM journal WHERE at >= :from ORDER BY at") fun observeJournalSince(from: Long): Flow<List<JournalEntity>>
+    @Query("SELECT * FROM journal WHERE id = :id") suspend fun journal(id: Long): JournalEntity?
     @Upsert suspend fun upsertJournal(j: JournalEntity): Long
     @Delete suspend fun deleteJournal(j: JournalEntity)
 
@@ -215,6 +224,7 @@ interface HealthDao {
 @Dao
 interface HomeDao {
     @Query("SELECT * FROM home_lists ORDER BY kind, name") fun observeLists(): Flow<List<HomeListEntity>>
+    @Query("SELECT * FROM home_lists WHERE id = :id") suspend fun list(id: Long): HomeListEntity?
     @Upsert suspend fun upsertList(l: HomeListEntity): Long
     @Delete suspend fun deleteList(l: HomeListEntity)
     @Query("SELECT * FROM list_items WHERE listId = :listId ORDER BY done, createdAt") fun observeItems(listId: Long): Flow<List<ListItemEntity>>
