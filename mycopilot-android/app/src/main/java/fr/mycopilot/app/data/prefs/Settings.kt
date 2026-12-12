@@ -65,6 +65,14 @@ data class AppSettings(
     /** Agendas du téléphone (Google, Outlook…) affichés en lecture seule ; ensemble vide = tous. */
     val deviceCalendarEnabled: Boolean = false,
     val deviceCalendars: Set<Long> = emptySet(),
+    /** Mode brouillard : l'application s'ouvre sur « une chose à la fois ». */
+    val fogMode: Boolean = false,
+    /** Proposer le mode brouillard quand la concentration du check-in est basse. */
+    val fogSuggest: Boolean = true,
+    /** Lire les suggestions du mode brouillard à voix haute (jamais en mode professionnel confidentiel). */
+    val fogSpeak: Boolean = false,
+    /** Notification « Comment c'était ? » après une activité ou une tâche pariée. */
+    val experienceAsk: Boolean = true,
 ) {
     fun focusConfig(): FocusConfig = FocusConfig(
         focusMin = focusMin, shortBreakMin = shortBreakMin, longBreakMin = longBreakMin,
@@ -130,6 +138,7 @@ class SettingsStore(context: Context) {
         put("worryEnabled", s.worryEnabled); put("worryMin", s.worryMin); put("worryDurationMin", s.worryDurationMin)
         put("eveningDumpEnabled", s.eveningDumpEnabled); put("eveningDumpMin", s.eveningDumpMin)
         put("deviceCalendarEnabled", s.deviceCalendarEnabled); put("deviceCalendars", s.deviceCalendars.joinToString(","))
+        put("fogMode", s.fogMode); put("fogSuggest", s.fogSuggest); put("fogSpeak", s.fogSpeak); put("experienceAsk", s.experienceAsk)
     }.toString()
 
     private fun fromJson(json: String): AppSettings {
@@ -171,6 +180,10 @@ class SettingsStore(context: Context) {
             eveningDumpMin = o.optInt("eveningDumpMin", d.eveningDumpMin),
             deviceCalendarEnabled = o.optBoolean("deviceCalendarEnabled", d.deviceCalendarEnabled),
             deviceCalendars = o.optString("deviceCalendars", "").split(',').mapNotNull { it.trim().toLongOrNull() }.toSet(),
+            fogMode = o.optBoolean("fogMode", d.fogMode),
+            fogSuggest = o.optBoolean("fogSuggest", d.fogSuggest),
+            fogSpeak = o.optBoolean("fogSpeak", d.fogSpeak),
+            experienceAsk = o.optBoolean("experienceAsk", d.experienceAsk),
         )
     }
 }

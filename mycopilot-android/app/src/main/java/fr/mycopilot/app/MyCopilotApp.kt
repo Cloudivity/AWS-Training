@@ -38,6 +38,9 @@ class AppContainer(app: Application) {
     val reminders = ReminderEngine(app, db, settings, alarms, notifier, focus)
     val undo = UndoBus()
     val tasks = TaskRepository(db, reminders, undo)
+
+    /** Agir avant l'envie : démarrage en un geste, prévu / vécu, démarreur. */
+    val activation = fr.mycopilot.app.data.ActivationService(app, db, settings, tasks, focus, reminders)
     val vault = CredentialVault(PrefsKeyValueStore(app), KeystoreCipher())
 
     /** Sauvegardes chiffrées ; le mot de passe des sauvegardes automatiques est protégé par sa propre clé Keystore. */

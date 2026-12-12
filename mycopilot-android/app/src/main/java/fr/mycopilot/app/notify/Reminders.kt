@@ -33,6 +33,9 @@ enum class ReminderKind(val code: Int) {
 
     /** Invitation du soir à vider sa tête avant de clore la journée. */
     EVENING(8),
+
+    /** « Comment c'était ? » après une expérience prévu / vécu. */
+    EXPERIENCE(9),
 }
 
 /** Décision d'arbitrage d'un rappel (AUTO-03, FLOAT-06, POMO-06). */
@@ -130,8 +133,15 @@ class ReminderEngine(
         if (s.eveningDumpEnabled) set(ReminderKind.EVENING, 0, next(s.eveningDumpMin))
     }
 
+    /** « Comment c'était ? » au moment prévu, si l'expérience n'a pas encore été notée. */
+    fun scheduleExperience(e: fr.mycopilot.app.data.db.ExperienceEntity) {
+        cancel(ReminderKind.EXPERIENCE, e.id)
+        if (e.status == fr.mycopilot.app.data.db.ExperienceStatus.PREVUE && settings.value.experienceAsk) set(ReminderKind.EXPERIENCE, e.id, e.dueAt)
+    }
+
     suspend fun rescheduleAll() {
         scheduleDaily()
+        db.activation().pendingExperiences().forEach { scheduleExperience(it) }
         db.tasks().openTasks().forEach { scheduleTask(it) }
         db.events().upcoming(System.currentTimeMillis()).forEach { scheduleEvent(it) }
         db.selfControl().messages().forEach { scheduleFloating(it) }
@@ -147,6 +157,7 @@ class ReminderEngine(
         db.health().treatmentsWithReminder().forEach { cancel(ReminderKind.TREATMENT, it.id) }
         db.videos().withReviewDate().forEach { cancel(ReminderKind.VIDEO, it.id) }
         cancel(ReminderKind.WORRY, 0); cancel(ReminderKind.EVENING, 0)
+        db.activation().pendingExperiences().forEach { cancel(ReminderKind.EXPERIENCE, it.id) }
     }
 
     /* --------------------------------- Arbitrage --------------------------------- */
@@ -164,7 +175,7 @@ class ReminderEngine(
         if (kind == ReminderKind.TREATMENT) return Gate.Deliver // rappel critique configuré localement
         if (kind == ReminderKind.EVENT) return if (s.isPaused(now)) Gate.Drop("mode Pause") else Gate.Deliver
         // Message flottant et invitations quotidiennes : sans intérêt plus tard, ils sont abandonnés plutôt que reportés.
-        val dropInstead = kind == ReminderKind.FLOAT || kind == ReminderKind.WORRY || kind == ReminderKind.EVENING
+        val dropInstead = kind == ReminderKind.FLOAT || kind == ReminderKind.WORRY || kind == ReminderKind.EVENING || kind == ReminderKind.EXPERIENCE
         if (s.isPaused(now)) return if (dropInstead) Gate.Drop("mode Pause") else Gate.Defer(s.pauseUntil + 60_000, "mode Pause")
         if (s.inQuietHours(Dates.minutesOfDay(now))) {
             if (dropInstead) return Gate.Drop("heures silencieuses")
@@ -210,6 +221,7 @@ class ReminderEngine(
             rescheduleRecurring(kind, id)
             return
         }
+        if (kind == ReminderKind.EXPERIENCE && db.activation().experience(id)?.status != fr.mycopilot.app.data.db.ExperienceStatus.PREVUE) return
         if (kind == ReminderKind.EVENING && db.checkIns().day(Dates.todayEpoch())?.closed == true) {
             log(kind, id, "journée déjà close : pas d'invitation", DeliveryOutcome.IGNORE)
             rescheduleRecurring(kind, id)
@@ -312,6 +324,14 @@ class ReminderEngine(
                     .addAction(NotificationCompat.Action(0, "Clore la journée", notifier.openAppIntent("today?close=true", nid + 2)))
                 if (notifier.post(nid, b)) countDelivery(false)
                 log(kind, id, "invitation du soir au vide-tête", DeliveryOutcome.NOTIFICATION)
+            }
+            ReminderKind.EXPERIENCE -> {
+                val e = db.activation().experience(id) ?: return
+                val b = notifier.builder(Channels.RAPPELS, "Comment c'était ?", "« ${e.title} » : notez ce que vous avez vécu, en un geste. Même « pas fait » est utile.")
+                    .setContentIntent(notifier.openAppIntent("experiences?rate=${e.id}", nid))
+                    .setTimeoutAfter(6 * 3_600_000L)
+                if (notifier.post(nid, b)) countDelivery(false)
+                log(kind, id, "« Comment c'était ? » proposé", DeliveryOutcome.NOTIFICATION)
             }
             ReminderKind.FLOAT -> {
                 val m = db.selfControl().message(id) ?: return

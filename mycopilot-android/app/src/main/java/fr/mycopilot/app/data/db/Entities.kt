@@ -55,6 +55,9 @@ data class TaskEntity(
     val createdAt: Long = now(),
     val updatedAt: Long = now(),
     val completedAt: Long? = null,
+    /** « Où en étais-je ? » : la prochaine étape notée en s'arrêtant, affichée à la reprise. */
+    val resumeNote: String = "",
+    val resumeAt: Long? = null,
 )
 
 /** TASK-08 : objectif avec résultat, échéance, jalons et critère d'achèvement. */
@@ -451,4 +454,66 @@ data class HabitLogEntity(
     val shortVersion: Boolean = false,
     val feeling: Int? = null,
     val note: String = "",
+)
+
+/* ------------------------ Plaisir, démarrage, reprise ------------------------ */
+
+/** Activité du menu : courte, classée par durée et par énergie nécessaire, avec le plaisir réellement vécu. */
+@Entity(tableName = "activities")
+data class ActivityEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val category: ActivityCategory = ActivityCategory.SENS,
+    val minutes: Int = 5,
+    val energy: Energy = Energy.FAIBLE,
+    val hint: String = "",
+    val archived: Boolean = false,
+    val createdAt: Long = now(),
+)
+
+/**
+ * Expérience « prévu / vécu » : le plaisir et l'effort attendus avant une activité ou une tâche, puis vécus après.
+ * L'écart, accumulé, montre que l'envie à l'avance sous-estime souvent ce qui est vécu.
+ */
+@Entity(tableName = "experiences", indices = [Index("activityId"), Index("taskId"), Index("dueAt")])
+data class ExperienceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val activityId: Long? = null,
+    val taskId: Long? = null,
+    val category: ActivityCategory? = null,
+    val expectedPleasure: Int? = null,
+    val expectedEffort: Int? = null,
+    val actualPleasure: Int? = null,
+    val actualEffort: Int? = null,
+    val status: ExperienceStatus = ExperienceStatus.PREVUE,
+    val plannedAt: Long = now(),
+    /** Moment où demander « Comment c'était ? ». */
+    val dueAt: Long = now(),
+    val doneAt: Long? = null,
+    val note: String = "",
+)
+
+/** Ce qu'il faut ouvrir pour commencer une tâche en un geste. */
+@Entity(tableName = "task_launchers", indices = [Index("taskId")])
+data class TaskLauncherEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long,
+    val kind: LauncherKind,
+    /** URL, adresse du fichier (content://), nom du paquet de l'application ou numéro de téléphone. */
+    val target: String,
+    val label: String = "",
+    val position: Int = 0,
+)
+
+/** Passage par le démarreur : ce qui bloquait, le remède choisi et la session lancée (pour savoir ce qui aide). */
+@Entity(tableName = "starter_logs", indices = [Index("taskId"), Index("at")])
+data class StarterLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long? = null,
+    val reason: BlockReason,
+    val remedy: Remedy,
+    val minutes: Int,
+    val focusSessionId: Long? = null,
+    val at: Long = now(),
 )

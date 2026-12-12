@@ -23,8 +23,15 @@ import java.io.File
 class MigrationTest {
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
 
-    private fun createV1(name: String) {
-        val schema = JSONObject(File("schemas/fr.mycopilot.app.data.db.AppDatabase/1.json").readText()).getJSONObject("database")
+    private fun createV1(name: String) = create(1, name, listOf(
+        "INSERT INTO floating_messages (id, text, category, enabled, timeMinutes, days, jitterMin, contextFilter, shownCount, dismissedCount) VALUES (1, 'Parle calmement.', 'Voix', 1, 840, '1,2,3,4,5', 30, '', 3, 0)",
+        "INSERT INTO floating_messages (id, text, category, enabled, timeMinutes, days, jitterMin, contextFilter, shownCount, dismissedCount) VALUES (2, 'Une chose à la fois.', 'Concentration', 0, 525, '2,4', 0, 'SUR_SITE', 0, 0)",
+        "INSERT INTO captures (id, text, source, url, processed, createdAt) VALUES (1, 'Appeler le garage', 'VOIX', NULL, 0, 1)",
+    ))
+
+    /** Base telle que créée par une ancienne version, d'après le schéma exporté par Room, avec quelques lignes. */
+    private fun create(version: Int, name: String, inserts: List<String>) {
+        val schema = JSONObject(File("schemas/fr.mycopilot.app.data.db.AppDatabase/$version.json").readText()).getJSONObject("database")
         val file = ctx.getDatabasePath(name).also { it.parentFile?.mkdirs(); it.delete() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             val entities = schema.getJSONArray("entities")
@@ -38,10 +45,8 @@ class MigrationTest {
             }
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
-            db.execSQL("INSERT INTO floating_messages (id, text, category, enabled, timeMinutes, days, jitterMin, contextFilter, shownCount, dismissedCount) VALUES (1, 'Parle calmement.', 'Voix', 1, 840, '1,2,3,4,5', 30, '', 3, 0)")
-            db.execSQL("INSERT INTO floating_messages (id, text, category, enabled, timeMinutes, days, jitterMin, contextFilter, shownCount, dismissedCount) VALUES (2, 'Une chose à la fois.', 'Concentration', 0, 525, '2,4', 0, 'SUR_SITE', 0, 0)")
-            db.execSQL("INSERT INTO captures (id, text, source, url, processed, createdAt) VALUES (1, 'Appeler le garage', 'VOIX', NULL, 0, 1)")
-            db.version = 1
+            inserts.forEach { db.execSQL(it) }
+            db.version = version
         }
     }
 
@@ -61,6 +66,29 @@ class MigrationTest {
             assertEquals("525", m2.windows)
             assertEquals("SUR_SITE", m2.contextFilter)
             assertEquals("Appeler le garage", db.captures().get(1)!!.text)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun version2DatabaseKeepsTasksAndGetsTheActivityMenu() = runBlocking {
+        val name = "migration-v2.db"
+        create(2, name, listOf(
+            "INSERT INTO tasks (id, title, description, context, space, status, priority, recurrence, firstStep, dependsOn, waitingFor, blockReason, followUpSuspended, ignoredCount, postponeCount, createdAt, updatedAt) " +
+                "VALUES (1, 'Rapport mensuel', '', '', 'TRAVAIL', 'A_FAIRE', 'HAUTE', 'AUCUNE', 'Ouvrir le fichier', '', '', '', 0, 0, 4, 1, 1)",
+        ))
+        val db = AppDatabase.build(ctx, name)
+        try {
+            val t = db.tasks().get(1)!!
+            assertEquals("Rapport mensuel", t.title)
+            assertEquals(4, t.postponeCount)
+            assertEquals("", t.resumeNote)
+            assertEquals(null, t.resumeAt)
+            val menu = db.activation().activities()
+            assertEquals(fr.mycopilot.app.data.Seed.activities.map { it.title }.toSet(), menu.map { it.title }.toSet())
+            assertTrue(db.activation().experiences().isEmpty())
+            assertTrue(db.activation().launchers(1).isEmpty())
         } finally {
             db.close()
         }

@@ -41,7 +41,7 @@ class FocusController(
     fun isFocusActive(): Boolean = _state.value?.let { !it.finished && it.phase == Phase.FOCUS && it.running } == true
     fun focusEndsAt(): Long? = _state.value?.takeIf { isFocusActive() }?.phaseEndsAt
 
-    fun start(goal: String, profile: String, config: FocusConfig, taskId: Long? = null, videoId: Long? = null, projectId: Long? = null) {
+    fun start(goal: String, profile: String, config: FocusConfig, taskId: Long? = null, videoId: Long? = null, projectId: Long? = null, onStarted: suspend (Long) -> Unit = {}) {
         scope.launch {
             _state.value?.takeIf { !it.finished }?.let { finalize(FocusMachine.stop(it, now()), FocusStatus.PARTIELLE) }
             val id = db.focus().upsert(
@@ -51,6 +51,7 @@ class FocusController(
                 )
             )
             apply(FocusMachine.start(id, goal.ifBlank { "Session libre" }, profile, config, now(), taskId, videoId, projectId))
+            onStarted(id)
         }
     }
 

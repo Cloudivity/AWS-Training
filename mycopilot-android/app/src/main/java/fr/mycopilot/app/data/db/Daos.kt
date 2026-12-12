@@ -144,6 +144,7 @@ interface FocusDao {
     @Query("SELECT * FROM focus_sessions ORDER BY startedAt DESC LIMIT 100") fun observeRecent(): Flow<List<FocusSessionEntity>>
     @Query("SELECT * FROM focus_sessions WHERE startedAt >= :from ORDER BY startedAt") fun observeSince(from: Long): Flow<List<FocusSessionEntity>>
     @Query("SELECT * FROM focus_sessions WHERE id = :id") suspend fun get(id: Long): FocusSessionEntity?
+    @Query("SELECT * FROM focus_sessions WHERE id IN (:ids)") fun observeByIds(ids: List<Long>): Flow<List<FocusSessionEntity>>
     @Query("SELECT * FROM focus_sessions WHERE status != 'EN_COURS' ORDER BY startedAt DESC LIMIT 1") fun observeLastFinished(): Flow<FocusSessionEntity?>
     @Upsert suspend fun upsert(s: FocusSessionEntity): Long
 }
@@ -257,4 +258,36 @@ interface HabitDao {
     @Delete suspend fun delete(h: HabitEntity)
     @Query("SELECT * FROM habit_logs WHERE at >= :from ORDER BY at DESC") fun observeLogsSince(from: Long): Flow<List<HabitLogEntity>>
     @Upsert suspend fun upsertLog(l: HabitLogEntity): Long
+}
+
+/** Menu d'activités, prévu / vécu, kit de démarrage et démarreur. */
+@Dao
+interface ActivationDao {
+    @Query("SELECT * FROM activities WHERE archived = 0 ORDER BY minutes, title") fun observeActivities(): Flow<List<ActivityEntity>>
+    @Query("SELECT * FROM activities ORDER BY archived, minutes, title") fun observeAllActivities(): Flow<List<ActivityEntity>>
+    @Query("SELECT * FROM activities WHERE archived = 0") suspend fun activities(): List<ActivityEntity>
+    @Query("SELECT * FROM activities WHERE id = :id") suspend fun activity(id: Long): ActivityEntity?
+    @Query("SELECT COUNT(*) FROM activities") suspend fun activityCount(): Int
+    @Upsert suspend fun upsertActivity(a: ActivityEntity): Long
+    @Delete suspend fun deleteActivity(a: ActivityEntity)
+
+    @Query("SELECT * FROM experiences ORDER BY plannedAt DESC") fun observeExperiences(): Flow<List<ExperienceEntity>>
+    @Query("SELECT * FROM experiences") suspend fun experiences(): List<ExperienceEntity>
+    @Query("SELECT * FROM experiences WHERE status = 'PREVUE' ORDER BY dueAt") fun observePendingExperiences(): Flow<List<ExperienceEntity>>
+    @Query("SELECT * FROM experiences WHERE status = 'PREVUE'") suspend fun pendingExperiences(): List<ExperienceEntity>
+    @Query("SELECT * FROM experiences WHERE id = :id") suspend fun experience(id: Long): ExperienceEntity?
+    @Query("SELECT * FROM experiences WHERE taskId = :taskId AND status = 'PREVUE' ORDER BY plannedAt DESC LIMIT 1") suspend fun pendingForTask(taskId: Long): ExperienceEntity?
+    @Upsert suspend fun upsertExperience(e: ExperienceEntity): Long
+    @Delete suspend fun deleteExperience(e: ExperienceEntity)
+
+    @Query("SELECT * FROM task_launchers WHERE taskId = :taskId ORDER BY position, id") fun observeLaunchers(taskId: Long): Flow<List<TaskLauncherEntity>>
+    @Query("SELECT * FROM task_launchers WHERE taskId = :taskId ORDER BY position, id") suspend fun launchers(taskId: Long): List<TaskLauncherEntity>
+    @Query("SELECT DISTINCT taskId FROM task_launchers") fun observeTasksWithLaunchers(): Flow<List<Long>>
+    @Upsert suspend fun upsertLauncher(l: TaskLauncherEntity): Long
+    @Delete suspend fun deleteLauncher(l: TaskLauncherEntity)
+    @Query("DELETE FROM task_launchers WHERE taskId = :taskId") suspend fun deleteLaunchersOf(taskId: Long)
+
+    @Query("SELECT * FROM starter_logs ORDER BY at DESC") fun observeStarterLogs(): Flow<List<StarterLogEntity>>
+    @Upsert suspend fun upsertStarterLog(l: StarterLogEntity): Long
+    @Query("UPDATE starter_logs SET focusSessionId = :sessionId WHERE id = :id") suspend fun linkSession(id: Long, sessionId: Long)
 }

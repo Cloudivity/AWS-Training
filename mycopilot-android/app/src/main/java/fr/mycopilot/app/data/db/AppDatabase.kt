@@ -20,6 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HealthEntryEntity::class, TreatmentEntity::class,
         HomeListEntity::class, ListItemEntity::class, ExpenseEntity::class,
         HabitEntity::class, HabitLogEntity::class,
+        ActivityEntity::class, ExperienceEntity::class, TaskLauncherEntity::class, StarterLogEntity::class,
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -37,10 +38,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun health(): HealthDao
     abstract fun home(): HomeDao
     abstract fun habits(): HabitDao
+    abstract fun activation(): ActivationDao
 
     companion object {
         const val NAME = "mycopilot.db"
-        const val VERSION = 2
+        const val VERSION = 3
 
         /** v2 : créneaux, fréquence et affichage des messages flottants (l'heure fixe v1 devient un créneau). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -58,10 +60,33 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
+         * v3 : menu d'activités (pré-rempli), prévu / vécu, kit de démarrage des tâches, démarreur,
+         * note de reprise « Où en étais-je ? » sur les tâches.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN resumeNote TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN resumeAt INTEGER")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `activities` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `category` TEXT NOT NULL, `minutes` INTEGER NOT NULL, `energy` TEXT NOT NULL, `hint` TEXT NOT NULL, `archived` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `experiences` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `activityId` INTEGER, `taskId` INTEGER, `category` TEXT, `expectedPleasure` INTEGER, `expectedEffort` INTEGER, `actualPleasure` INTEGER, `actualEffort` INTEGER, `status` TEXT NOT NULL, `plannedAt` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `doneAt` INTEGER, `note` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_experiences_activityId` ON `experiences` (`activityId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_experiences_taskId` ON `experiences` (`taskId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_experiences_dueAt` ON `experiences` (`dueAt`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `task_launchers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `target` TEXT NOT NULL, `label` TEXT NOT NULL, `position` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_launchers_taskId` ON `task_launchers` (`taskId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `starter_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER, `reason` TEXT NOT NULL, `remedy` TEXT NOT NULL, `minutes` INTEGER NOT NULL, `focusSessionId` INTEGER, `at` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_starter_logs_taskId` ON `starter_logs` (`taskId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_starter_logs_at` ON `starter_logs` (`at`)")
+                // Le menu d'activités est pré-rempli, comme pour une nouvelle installation.
+                fr.mycopilot.app.data.Seed.activityRows().forEach { db.insert("activities", android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE, it) }
+            }
+        }
+
+        /**
          * Migrations explicites : une mise à jour de l'application ne supprime jamais les données.
          * Chaque migration a son équivalent pour les sauvegardes dans `BackupData.upgrade`.
          */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         fun build(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)

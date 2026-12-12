@@ -109,3 +109,31 @@ enum class ExpenseStatus(val label: String) { PREVUE("Prévue"), PAYEE("Payée")
 enum class EvidenceLevel(val label: String) {
     ETAYEE("Recommandation étayée"), PRAGMATIQUE("Technique pragmatique"), INSPIRATION("Inspiration personnelle")
 }
+
+/** Familles d'activités du menu. */
+enum class ActivityCategory(val label: String) {
+    BOUGER("Bouger"), DEHORS("Dehors"), CONTACT("Contact"), SENS("Sens"), CREER("Créer"),
+    CURIOSITE("Curiosité"), SOIN("Prendre soin de soi"), ACCOMPLIR("Accomplir"),
+}
+
+enum class ExperienceStatus(val label: String) { PREVUE("Prévue"), VECUE("Vécue"), ANNULEE("Pas faite") }
+
+enum class LauncherKind(val label: String) { LIEN("Lien"), FICHIER("Fichier"), APPLI("Application"), TELEPHONE("Téléphone") }
+
+/** Ce qui empêche de commencer (démarreur). */
+enum class BlockReason(val label: String, val hint: String) {
+    FLOU("Je ne sais pas par où commencer", "C'est flou"),
+    TROP_GROS("C'est trop gros", "Trop de choses à la fois"),
+    ENNUI("C'est ennuyeux", "Aucun intérêt"),
+    PEUR("J'ai peur de mal faire", "Perfectionnisme, jugement"),
+    ENERGIE("Je n'ai pas l'énergie", "Fatigue, brouillard"),
+    ENVIE("Je n'en ai aucune envie", "Rien ne donne envie"),
+    AUTRE("Je ne sais pas", "Juste bloqué"),
+}
+
+/** Remèdes proposés par le démarreur. */
+enum class Remedy(val label: String) {
+    PREMIER_GESTE("Le premier geste"), DECOUPER("Découper"), PLAISIR_ASSOCIE("Avec quelque chose d'agréable"),
+    DEFI_CHRONO("Défi chrono"), BROUILLON("Version brouillon"), DEUX_MINUTES("Juste 2 minutes"),
+    PARI("Le pari prévu / vécu"), CINQ_MINUTES("Juste 5 minutes"),
+}

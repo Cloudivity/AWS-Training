@@ -30,7 +30,9 @@ class TaskRepository(private val db: AppDatabase, private val reminders: Reminde
     suspend fun save(task: TaskEntity, offerUndo: Boolean = false): Long {
         val before = if (task.id != 0L) db.tasks().get(task.id) else null
         val now = System.currentTimeMillis()
-        val toSave = task.copy(updatedAt = now, title = task.title.trim())
+        val note = task.resumeNote.trim()
+        val resumeAt = if (note != (before?.resumeNote ?: "")) (if (note.isBlank()) null else now) else task.resumeAt
+        val toSave = task.copy(updatedAt = now, title = task.title.trim(), resumeNote = note, resumeAt = resumeAt)
         val id = db.tasks().upsert(toSave).let { if (it == -1L || it == 0L) task.id else it }
         val saved = toSave.copy(id = id)
         val text = if (before == null) "Créée (${saved.status.label})" else diff(before, saved)
@@ -72,6 +74,19 @@ class TaskRepository(private val db: AppDatabase, private val reminders: Reminde
         }
     }
 
+    /** « Où en étais-je ? » : note la prochaine étape d'une tâche, pour la retrouver à la reprise. */
+    suspend fun setResumeNote(taskId: Long, note: String) {
+        val t = db.tasks().get(taskId) ?: return
+        if (t.resumeNote == note.trim()) return
+        save(t.copy(resumeNote = note))
+    }
+
+    /** Commencer : une tâche à faire passe « En cours » (sans changer les autres statuts). */
+    suspend fun markStarted(taskId: Long) {
+        val t = db.tasks().get(taskId) ?: return
+        if (t.status == TaskStatus.A_FAIRE || t.status == TaskStatus.A_TRAITER) save(t.copy(status = TaskStatus.EN_COURS))
+    }
+
     suspend fun postpone(task: TaskEntity, days: Long = 1) {
         val base = maxOf(task.dueDate ?: Dates.todayEpoch(), Dates.todayEpoch())
         save(task.copy(dueDate = base + days, postponeCount = task.postponeCount + 1, priorityDay = null), offerUndo = true)
@@ -94,5 +109,6 @@ class TaskRepository(private val db: AppDatabase, private val reminders: Reminde
         if (a.priorityDay != b.priorityDay) add(if (b.priorityDay != null) "Ajoutée aux priorités du jour" else "Retirée des priorités du jour")
         if (a.recurrence != b.recurrence) add("Récurrence : ${b.recurrence.label}")
         if (a.description != b.description) add("Description modifiée")
+        if (a.resumeNote != b.resumeNote) add(if (b.resumeNote.isBlank()) "Point de reprise effacé" else "Point de reprise : ${b.resumeNote}")
     }.joinToString(" ; ")
 }

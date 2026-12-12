@@ -1,5 +1,8 @@
 package fr.mycopilot.app.data
 
+import android.content.ContentValues
+import fr.mycopilot.app.data.db.ActivityCategory
+import fr.mycopilot.app.data.db.ActivityEntity
 import fr.mycopilot.app.data.db.AppDatabase
 import fr.mycopilot.app.data.db.Energy
 import fr.mycopilot.app.data.db.EvidenceLevel
@@ -9,17 +12,25 @@ import fr.mycopilot.app.data.db.HomeListEntity
 import fr.mycopilot.app.data.db.IfThenRuleEntity
 import fr.mycopilot.app.data.db.ListKind
 import fr.mycopilot.app.data.db.PlaylistEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Contenus initiaux, tous éditables ou supprimables. Les messages flottants sont créés désactivés :
  * ils ne se déclenchent qu'après activation explicite (§11).
  */
 object Seed {
-    suspend fun ensure(db: AppDatabase) {
+    // Démarrage de l'application et réinitialisation peuvent se chevaucher : sans verrou, tout serait inséré deux fois.
+    private val lock = Mutex()
+
+    suspend fun ensure(db: AppDatabase) = lock.withLock { ensureLocked(db) }
+
+    private suspend fun ensureLocked(db: AppDatabase) {
         if (db.videos().queue() == null) db.videos().upsertPlaylist(PlaylistEntity(name = "File de lecture", isQueue = true))
         if (db.habits().count() > 0) return
 
         habits.forEach { db.habits().upsert(it) }
+        if (db.activation().activityCount() == 0) activities.forEach { db.activation().upsertActivity(it.copy(createdAt = System.currentTimeMillis())) }
         floating.forEach { db.selfControl().upsertMessage(it) }
         rules.forEach { db.selfControl().upsertRule(it) }
         db.home().upsertList(HomeListEntity(name = "Courses", kind = ListKind.COURSES))
@@ -91,4 +102,59 @@ object Seed {
         IfThenRuleEntity(condition = "Si je suis en désaccord", action = "alors je laisse finir"),
         IfThenRuleEntity(condition = "Si j'ai envie d'interrompre", action = "alors je note l'idée"),
     )
+
+    /**
+     * Menu d'activités de départ : courtes, concrètes, classées par durée et par énergie. Tout est modifiable.
+     * Mêmes lignes pour une nouvelle installation, la migration v2 → v3 et une sauvegarde v2 restaurée.
+     */
+    val activities: List<ActivityEntity> = listOf(
+        a("S'étirer une minute", ActivityCategory.BOUGER, 1, hint = "Bras au ciel, épaules, nuque. Lentement."),
+        a("Marcher 5 minutes, même dans l'appartement", ActivityCategory.BOUGER, 5),
+        a("Danser sur une chanson", ActivityCategory.BOUGER, 5, Energy.MOYENNE),
+        a("Marche rapide de 15 minutes", ActivityCategory.BOUGER, 15, Energy.MOYENNE),
+        a("Ouvrir la fenêtre et respirer l'air frais", ActivityCategory.DEHORS, 1),
+        a("Regarder le ciel ou un arbre pendant 2 minutes", ActivityCategory.DEHORS, 2),
+        a("Sortir 5 minutes à la lumière du jour", ActivityCategory.DEHORS, 5),
+        a("Faire le tour du pâté de maisons", ActivityCategory.DEHORS, 15, Energy.MOYENNE),
+        a("Envoyer une photo ou un mème à quelqu'un", ActivityCategory.CONTACT, 1),
+        a("Envoyer un message, même juste « je pense à toi »", ActivityCategory.CONTACT, 2),
+        a("Caresser un animal", ActivityCategory.CONTACT, 5),
+        a("Appeler une personne que vous aimez bien", ActivityCategory.CONTACT, 10, Energy.MOYENNE),
+        a("Sentir une odeur agréable (café, savon, plante)", ActivityCategory.SENS, 1),
+        a("Écouter une chanson que vous aimiez avant", ActivityCategory.SENS, 5, hint = "Même si le plaisir est faible aujourd'hui : notez ce que vous vivez."),
+        a("Boire une boisson chaude en la savourant", ActivityCategory.SENS, 5),
+        a("Manger quelque chose de bon, lentement", ActivityCategory.SENS, 5),
+        a("Prendre une douche bien chaude", ActivityCategory.SENS, 10, Energy.MOYENNE),
+        a("Prendre une photo de quelque chose de beau ou de bizarre", ActivityCategory.CREER, 2),
+        a("Gribouiller ou dessiner", ActivityCategory.CREER, 5),
+        a("Écrire trois lignes sur n'importe quoi", ActivityCategory.CREER, 5),
+        a("Jouer d'un instrument ou chanter", ActivityCategory.CREER, 10, Energy.MOYENNE),
+        a("Cuisiner quelque chose de simple", ActivityCategory.CREER, 15, Energy.MOYENNE),
+        a("Apprendre un mot ou un fait nouveau", ActivityCategory.CURIOSITE, 2),
+        a("Ouvrir un livre au hasard et lire une page", ActivityCategory.CURIOSITE, 5),
+        a("Regarder une courte vidéo qui explique quelque chose", ActivityCategory.CURIOSITE, 10, hint = "Science, histoire, technique : une seule."),
+        a("Lire un article sur un sujet inconnu", ActivityCategory.CURIOSITE, 10, Energy.MOYENNE),
+        a("Résoudre une énigme, un sudoku ou des mots croisés", ActivityCategory.CURIOSITE, 10, Energy.MOYENNE),
+        a("Boire un grand verre d'eau", ActivityCategory.SOIN, 1),
+        a("Cinq respirations lentes", ActivityCategory.SOIN, 1),
+        a("Se laver le visage ou se brosser les dents", ActivityCategory.SOIN, 2),
+        a("Mettre des vêtements confortables", ActivityCategory.SOIN, 2),
+        a("S'allonger 10 minutes sans écran", ActivityCategory.SOIN, 10),
+        a("Arroser une plante", ActivityCategory.ACCOMPLIR, 2),
+        a("Faire son lit", ActivityCategory.ACCOMPLIR, 2),
+        a("Ranger une seule surface", ActivityCategory.ACCOMPLIR, 5),
+        a("Jeter cinq objets inutiles", ActivityCategory.ACCOMPLIR, 5),
+        a("Faire la vaisselle avec un podcast", ActivityCategory.ACCOMPLIR, 15, Energy.MOYENNE),
+    )
+
+    private fun a(title: String, category: ActivityCategory, minutes: Int, energy: Energy = Energy.FAIBLE, hint: String = "") =
+        ActivityEntity(title = title, category = category, minutes = minutes, energy = energy, hint = hint, createdAt = 0)
+
+    /** Lignes SQL du menu de départ (migration). */
+    fun activityRows(): List<ContentValues> = activities.map { x ->
+        ContentValues().apply {
+            put("title", x.title); put("category", x.category.name); put("minutes", x.minutes); put("energy", x.energy.name)
+            put("hint", x.hint); put("archived", 0); put("createdAt", System.currentTimeMillis())
+        }
+    }
 }

@@ -27,6 +27,7 @@ data class BackupSummary(
             "videos" to "vidéos", "journal" to "entrées de journal", "habits" to "habitudes",
             "floating_messages" to "messages flottants", "list_items" to "éléments de liste", "expenses" to "dépenses",
             "health_entries" to "entrées santé", "captures" to "captures",
+            "activities" to "activités du menu", "experiences" to "expériences prévu / vécu",
         )
     }
 }
@@ -39,7 +40,7 @@ object BackupData {
     const val FORMAT = 2
 
     /** Version de base jusqu'à laquelle [upgrade] sait mettre à niveau une sauvegarde (vérifié par les tests). */
-    const val UPGRADES_TO = 2
+    const val UPGRADES_TO = 3
     private val SKIP_TABLES = setOf("room_master_table", "android_metadata", "sqlite_sequence")
     private const val BLOB_KEY = "\$base64"
 
@@ -117,6 +118,16 @@ object BackupData {
                 if (!r.has("randomize")) r.put("randomize", 1)
                 if (!r.has("display")) r.put("display", "BANNIERE")
             }
+        }
+        if (fromVersion < 3 && !data.has("activities")) {
+            // Migration 2 → 3 : le menu d'activités de départ (les autres nouvelles tables restent vides).
+            val rows = JSONArray()
+            fr.mycopilot.app.data.Seed.activityRows().forEachIndexed { i, cv ->
+                val r = JSONObject().put("id", i + 1L)
+                cv.keySet().forEach { k -> r.put(k, cv.get(k)) }
+                rows.put(r)
+            }
+            data.put("activities", rows)
         }
     }
 

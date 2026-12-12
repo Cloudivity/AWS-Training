@@ -163,6 +163,40 @@ class BackupTest {
     }
 
     @Test
+    fun version2BackupGetsTheMenuAndVersion3KeepsExperiencesKitAndResumeNotes() = runBlocking {
+        val taskId = db.tasks().upsert(TaskEntity(title = "Rapport", resumeNote = "Relire la partie 2", resumeAt = 5L))
+        db.activation().upsertActivity(fr.mycopilot.app.data.db.ActivityEntity(title = "Balade", minutes = 15))
+        db.activation().upsertExperience(fr.mycopilot.app.data.db.ExperienceEntity(title = "Balade", expectedPleasure = 2, actualPleasure = 6, status = fr.mycopilot.app.data.db.ExperienceStatus.VECUE))
+        db.activation().upsertLauncher(fr.mycopilot.app.data.db.TaskLauncherEntity(taskId = taskId, kind = fr.mycopilot.app.data.db.LauncherKind.LIEN, target = "https://docs.aws.amazon.com"))
+        db.activation().upsertStarterLog(fr.mycopilot.app.data.db.StarterLogEntity(taskId = taskId, reason = fr.mycopilot.app.data.db.BlockReason.TROP_GROS, remedy = fr.mycopilot.app.data.db.Remedy.DECOUPER, minutes = 5))
+        val json = BackupData.dump(db, null, "test")
+        assertTrue(BackupData.inspect(json, AppDatabase.VERSION).describe().contains("1 expériences prévu / vécu"))
+
+        // Version 3 : tout revient à l'identique.
+        db.clearAllTables()
+        BackupData.restore(db, json, null)
+        assertEquals("Relire la partie 2", db.tasks().get(taskId)!!.resumeNote)
+        assertEquals(listOf("Balade"), db.activation().activities().map { it.title })
+        assertEquals(6, db.activation().experiences().single().actualPleasure)
+        assertEquals("https://docs.aws.amazon.com", db.activation().launchers(taskId).single().target)
+
+        // Sauvegarde de version 2 : pas de nouvelles tables ni de note de reprise ; le menu de départ est ajouté.
+        val v2 = JSONObject(json).put("dbVersion", 2)
+        val data = v2.getJSONObject("data")
+        listOf("activities", "experiences", "task_launchers", "starter_logs").forEach { data.remove(it) }
+        val tasks = data.getJSONArray("tasks")
+        for (i in 0 until tasks.length()) { tasks.getJSONObject(i).remove("resumeNote"); tasks.getJSONObject(i).remove("resumeAt") }
+        db.clearAllTables()
+        BackupData.restore(db, v2.toString(), null)
+        val t = db.tasks().get(taskId)!!
+        assertEquals("Rapport", t.title)
+        assertEquals("", t.resumeNote)
+        assertEquals(null, t.resumeAt)
+        assertEquals(fr.mycopilot.app.data.Seed.activities.size, db.activation().activities().size)
+        assertTrue(db.activation().experiences().isEmpty())
+    }
+
+    @Test
     fun weeklyAutomaticBackupWritesEncryptedFilesAndKeepsTheLatest() = runBlocking {
         db.tasks().upsert(TaskEntity(title = "Préparer la réunion"))
         val target = MemTarget()
