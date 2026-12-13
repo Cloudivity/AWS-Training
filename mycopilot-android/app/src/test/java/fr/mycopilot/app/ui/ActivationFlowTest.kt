@@ -134,8 +134,10 @@ class ActivationFlowTest {
             waitText("Payer la cantine")
             compose.onNodeWithText("C'est déjà fait").performScrollTo().performClick()
             waitFor { runBlocking { c.db.tasks().openTasks().takeIf { open -> open.none { it.title == "Payer la cantine" } } } }
-            // Le bandeau « Terminée … / Annuler » recouvre le bas de l'écran : on le ferme d'abord.
-            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).onFirst().performSemanticsAction(SemanticsActions.Dismiss)
+            // Le bandeau « Terminée … / Annuler » recouvre le bas de l'écran : on attend qu'il paraisse, puis on le ferme.
+            val snackbar = SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)
+            compose.waitUntil(5_000) { idleMain(); compose.onAllNodes(snackbar).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(snackbar).onFirst().performSemanticsAction(SemanticsActions.Dismiss)
             compose.onNodeWithText("Quitter le mode brouillard").performScrollTo().performClick()
             waitText("Mode minimum")
             assertEquals(false, c.settings.value.fogMode)

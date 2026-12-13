@@ -57,6 +57,7 @@ import fr.mycopilot.app.ui.components.ScrollColumn
 import fr.mycopilot.app.ui.components.SectionCard
 import fr.mycopilot.app.ui.components.TimeButton
 import fr.mycopilot.app.ui.components.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -157,7 +158,7 @@ fun FloatingMessageEditScreen(nav: NavController, id: Long) {
                             TimeButton("Heure", slot.w.startMin, Modifier.weight(1f), clearable = false) { v -> v?.let { t -> edit(slot.key) { s -> s.copy(w = TimeWindow(t, t)) } } }
                             IconButton(onClick = { slots = slots - slot }) { Icon(Icons.Default.Delete, "Retirer cette heure") }
                         } else RangeEditor(
-                            slot, settings.quietStartMin, settings.quietEndMin,
+                            slot, settings.quietStartMin, settings.quietEndMin, waking,
                             onChange = { f -> edit(slot.key, f) },
                             onAllDay = { on ->
                                 edit(slot.key) { s ->
@@ -220,7 +221,8 @@ fun FloatingMessageEditScreen(nav: NavController, id: Long) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(enabled = cur.text.isNotBlank() && days.isNotEmpty() && windows.isNotEmpty() && slots.all { it.everyOk }, onClick = {
-                    scope.launch {
+                    // Reprise sur le thread principal après Room : toast et navigation.
+                    scope.launch(Dispatchers.Main) {
                         val toSave = draft.copy(text = cur.text.trim(), timeMinutes = windows.first().startMin, jitterMin = 0)
                         val newId = c.db.selfControl().upsertMessage(toSave).let { if (it <= 0) toSave.id else it }
                         c.reminders.scheduleFloating(toSave.copy(id = newId))
@@ -237,7 +239,7 @@ fun FloatingMessageEditScreen(nav: NavController, id: Long) {
 
     if (confirmDelete) m?.let { cur ->
         ConfirmDialog("Supprimer ce message ?", "« ${cur.text} »", "Supprimer", onConfirm = {
-            scope.launch {
+            scope.launch(Dispatchers.Main) {
                 c.reminders.cancel(ReminderKind.FLOAT, cur.id)
                 c.db.selfControl().deleteMessage(cur)
                 c.undo.offer("Message supprimé") { c.db.selfControl().upsertMessage(cur); c.reminders.scheduleFloating(cur) }
@@ -249,8 +251,12 @@ fun FloatingMessageEditScreen(nav: NavController, id: Long) {
 
 /** Une plage horaire : heures de début et de fin, ou journée entière, puis sa fréquence en minutes. */
 @Composable
-private fun RangeEditor(slot: Slot, quietStartMin: Int, quietEndMin: Int, onChange: ((Slot) -> Slot) -> Unit, onAllDay: (Boolean) -> Unit, onRemove: () -> Unit) {
+private fun RangeEditor(
+    slot: Slot, quietStartMin: Int, quietEndMin: Int, waking: List<TimeWindow>,
+    onChange: ((Slot) -> Slot) -> Unit, onAllDay: (Boolean) -> Unit, onRemove: () -> Unit,
+) {
     val w = slot.w
+    val where = if (w.allDay) "dans la journée" else "dans la plage"
     Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, end = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +280,7 @@ private fun RangeEditor(slot: Slot, quietStartMin: Int, quietEndMin: Int, onChan
                 selected = w.allDay, onClick = { onAllDay(!w.allDay) }, label = { Text("Journée entière") },
                 leadingIcon = if (w.allDay) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
             )
-            Text(if (w.allDay) "Fréquence dans la journée" else "Fréquence dans la plage", style = MaterialTheme.typography.labelLarge)
+            Text("Fréquence $where", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !slot.repeat, onClick = { onChange { it.copy(repeat = false) } }, label = { Text("Une fois") })
                 FilterChip(selected = slot.repeat, onClick = { onChange { it.copy(repeat = true) } }, label = { Text("Répéter") })
@@ -287,9 +293,12 @@ private fun RangeEditor(slot: Slot, quietStartMin: Int, quietEndMin: Int, onChan
                     suffix = { Text("min") },
                     singleLine = true,
                     isError = !slot.everyOk,
-                    supportingText = { Text(if (slot.everyOk) FloatingSchedule.frequencyLabel(slot.everyText.toInt()).replaceFirstChar { it.uppercase() } else "Entre ${FloatingSchedule.MIN_INTERVAL} et ${FloatingSchedule.MAX_INTERVAL} minutes") },
+                    supportingText = {
+                        val count = if (slot.everyOk) FloatingSchedule.dailyLoad(listOf(slot.toWindow()), 0, waking).first else 0
+                        Text(if (!slot.everyOk) "Entre ${FloatingSchedule.MIN_INTERVAL} et ${FloatingSchedule.MAX_INTERVAL} minutes" else if (count == 1) "1 passage $where" else "$count passages $where")
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(180.dp),
+                    modifier = Modifier.width(240.dp),
                 )
                 ChoiceChips(QUICK_INTERVALS, slot.everyText.toIntOrNull(), { "$it min" }) { v -> v?.let { n -> onChange { it.copy(everyText = "$n") } } }
             }

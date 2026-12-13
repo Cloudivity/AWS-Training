@@ -65,12 +65,13 @@ class FloatingMessageEditTest {
             waitText("Entre 5 et 720 minutes")
             compose.onNodeWithText("Enregistrer").performScrollTo().assertIsNotEnabled()
             frequency().performTextReplacement("20")
-            waitText("Toutes les 20 min")
+            waitText("10 passages dans la plage") // 10 h, 10 h 20… 13 h
             compose.onNodeWithText("Enregistrer").assertIsEnabled()
 
             // Journée entière : de la fin à la reprise des heures silencieuses ; décocher rend les heures choisies.
             allDayChip().performScrollTo().performClick()
             waitText("De 7 h à 21 h 30, en dehors des heures silencieuses.")
+            waitText("44 passages dans la journée") // toutes les 20 min de 7 h à 21 h 20
             assertTrue(compose.onAllNodesWithText("De : 10 h").fetchSemanticsNodes().isEmpty())
             waitText("Jusqu'à 44 passages par jour", substring = true)
             allDayChip().performScrollTo().performClick()
