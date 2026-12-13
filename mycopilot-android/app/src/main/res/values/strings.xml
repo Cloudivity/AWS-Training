@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MY COPILOT</string>
+    <string name="widget_description">Capture, dictée, vide-tête, focus et STOP en un geste</string>
+    <string name="widget_braindump_description">Vider votre tête à la voix ou au clavier, et voir ce qu\'il reste à trier</string>
+    <string name="widget_tasks_description">Les tâches du jour : commencer, cocher ou en ajouter une</string>
+    <string name="widget_worries_description">Poser un souci pour ne plus y penser, et le relire au moment prévu</string>
+    <string name="widget_braindump_title">🧠 Vider ma tête</string>
+    <string name="widget_dictate">🎙 Dicter</string>
+    <string name="widget_write">✎ Écrire</string>
+    <string name="widget_sort">Trier</string>
+    <string name="widget_tasks_title">Tâches du jour</string>
+    <string name="widget_add_task">Nouvelle tâche</string>
+    <string name="widget_braindump_hint">Dicter ou écrire, puis trier</string>
+    <string name="widget_worries_hint">Poser un souci, le relire au moment prévu</string>
+    <string name="widget_tasks_hint">Vos priorités et échéances du jour s\'affichent ici.</string>
+    <string name="widget_undo">Annuler</string>
+    <string name="widget_fog">Une chose à la fois</string>
+    <string name="widget_see_all">Tout voir</string>
+    <string name="widget_worries_title">Moment soucis</string>
+    <string name="widget_pose_worry">✎ Poser</string>
+    <string name="widget_read_worries">📖 Relire</string>
+    <string name="widget_start">Commencer</string>
+    <string name="widget_done">Terminée</string>
+    <string name="widget_capture_capture">＋ Capturer</string>
+    <string name="widget_capture_capture_desc">Capturer une idée ou une tâche</string>
+    <string name="widget_capture_voice">🎙 Dicter</string>
+    <string name="widget_capture_voice_desc">Dicter une commande</string>
+    <string name="widget_capture_braindump">🧠 Vider</string>
+    <string name="widget_capture_braindump_desc">Vider ma tête (dictée)</string>
+    <string name="widget_capture_focus">⏱ Focus</string>
+    <string name="widget_capture_focus_desc">Ouvrir le minuteur</string>
+    <string name="widget_capture_stop">✋ STOP</string>
+    <string name="widget_capture_stop_desc">Ouvrir l\'exercice STOP</string>
+</resources>

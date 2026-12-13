@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_blue">#1F4E79</color>
+    <color name="brand_teal">#2A7F72</color>
+    <color name="launcher_bg">#1F4E79</color>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <!-- Widgets : texte, texte secondaire, accent, fond des boutons (mode sombre dans values-night) -->
+    <color name="widget_text">#1B1B1F</color>
+    <color name="widget_text_secondary">#5A5D66</color>
+    <color name="widget_accent">#1F4E79</color>
+    <color name="widget_chip">#E3ECF7</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+</resources>

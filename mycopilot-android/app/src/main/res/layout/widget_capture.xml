@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:padding="4dp">
+    <TextView android:id="@+id/w_capture" style="@style/WidgetButton" android:text="@string/widget_capture_capture" android:contentDescription="@string/widget_capture_capture_desc" />
+    <TextView android:id="@+id/w_voice" style="@style/WidgetButton" android:text="@string/widget_capture_voice" android:contentDescription="@string/widget_capture_voice_desc" />
+    <TextView android:id="@+id/w_braindump" style="@style/WidgetButton" android:text="@string/widget_capture_braindump" android:contentDescription="@string/widget_capture_braindump_desc" />
+    <TextView android:id="@+id/w_focus" style="@style/WidgetButton" android:text="@string/widget_capture_focus" android:contentDescription="@string/widget_capture_focus_desc" />
+    <TextView android:id="@+id/w_stop" style="@style/WidgetButton" android:text="@string/widget_capture_stop" android:contentDescription="@string/widget_capture_stop_desc" />
+</LinearLayout>

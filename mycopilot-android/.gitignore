@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.kotlin/
+*.apk
+*.aab
+!dist/*.apk
+# Clés de signature personnelles : jamais dans le dépôt (seule la clé de partage app/debug.keystore l'est).
+keystore.properties
+*.jks
+*.keystore
+!app/debug.keystore
