@@ -80,9 +80,9 @@ fun FloatingMessagesScreen(nav: NavController) {
             }
             SectionCard("Fréquence") {
                 Text("Maximum par jour", style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf(1, 3, 5, 8), settings.floatingMaxPerDay, { "$it" }) { v -> v?.let { c.settings.update { s -> s.copy(floatingMaxPerDay = it) } } }
+                ChoiceChips(listOf(1, 3, 5, 8, 12, 20), settings.floatingMaxPerDay, { "$it" }) { v -> v?.let { c.settings.update { s -> s.copy(floatingMaxPerDay = it) } } }
                 Text("Délai minimum entre deux messages", style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf(20, 45, 90, 120), settings.floatingMinGapMin, { "$it min" }) { v -> v?.let { c.settings.update { s -> s.copy(floatingMinGapMin = it) } } }
+                ChoiceChips(listOf(5, 10, 20, 45, 90, 120), settings.floatingMinGapMin, { "$it min" }) { v -> v?.let { c.settings.update { s -> s.copy(floatingMinGapMin = it) } } }
                 Text("Jamais pendant : heures silencieuses, mode Pause, bloc de concentration, écran verrouillé (notification neutre).", style = MaterialTheme.typography.bodySmall)
             }
 

@@ -347,11 +347,12 @@ data class FloatingMessageEntity(
     val shownCount: Int = 0,
     val dismissedCount: Int = 0,
     /**
-     * Créneaux « début-fin » en minutes séparés par « ; » (« 540-720;870 ») : une heure seule est une heure fixe,
-     * une plage reçoit le message une fois ou à la fréquence [intervalMin]. Remplace [timeMinutes] / [jitterMin] (v1).
+     * Créneaux séparés par « ; » (« 540-720/30;870;J/60 ») : une heure seule est une heure fixe ; « début-fin » est une
+     * plage et « J » la journée entière (hors heures silencieuses), suivies de « /fréquence en minutes » (0 = une fois).
+     * Remplace [timeMinutes] / [jitterMin] (v1).
      */
     val windows: String = "",
-    /** Fréquence dans les plages : 0 = une fois par plage. */
+    /** Fréquence des plages écrites sans « /minutes » (v2) : 0 = une fois par plage. */
     val intervalMin: Int = 0,
     /** Moment légèrement variable dans la plage (semi-aléatoire borné, FLOAT-04). */
     val randomize: Boolean = true,

@@ -118,10 +118,22 @@ manuel).
 
 ## Messages flottants
 
-Chaque message a ses **jours** (raccourcis En semaine / Week-end / Tous), ses **heures fixes** et ses **plages
-horaires** (« de 9 h à 12 h ») : une fois par plage à un moment variable, ou toutes les 30 min à 3 h ; un contexte de
-journée facultatif ; et son **affichage** : bannière au-dessus des applications, bannière **et** notification, ou
-notification seule (avec « Plus tard » et « STOP »). L'écran d'édition montre les cinq prochains passages.
+Chaque message a :
+
+* ses **jours** (raccourcis En semaine / Week-end / Tous) ;
+* ses **heures fixes** et ses **plages horaires** (« de 9 h à 12 h »). Sous chaque plage, l'option **Journée entière**
+  couvre toute la journée en dehors des heures silencieuses (de 7 h à 21 h 30 par défaut). Décochée, la plage retrouve
+  ses heures ;
+* pour **chaque plage**, sa **fréquence** : une fois à un moment variable, ou **toutes les N minutes**, saisies à la main
+  (de 5 à 720 min, raccourcis 15, 30, 45, 60 et 90 min). Le passage peut varier d'au plus la moitié de l'intervalle,
+  sans sortir de la plage ;
+* un contexte de journée facultatif ;
+* son **affichage** : bannière au-dessus des applications, bannière **et** notification, ou notification seule
+  (avec « Plus tard » et « STOP »).
+
+L'écran d'édition montre les cinq prochains passages. Il prévient quand la fréquence choisie dépasse le maximum
+quotidien de messages flottants (jusqu'à 20) ou le plafond de notifications, ou quand des passages sont plus proches
+que le délai minimum entre deux messages (à partir de 5 min). Ces réglages sont sur l'écran *Messages flottants*.
 
 ## Démarrer malgré le manque d'envie et le brouillard
 
@@ -231,7 +243,7 @@ local et testé.
 | Notes | Base de connaissances (SERV-01) |
 | NeuroCompass | Check-in facultatif, modes explicables, tendances descriptives, catalogue d'habitudes (NC-01…09, HAB-01…04) |
 | SelfControl | STOP et règle des 3 secondes, calme (respiration, ancrage…), journal protégé, Si… alors…, coach vocal volontaire (SC-01…13) |
-| Messages flottants | Bibliothèque, jours et plages horaires, bannière et/ou notification, plafonds et arbitrage (FLOAT-01…07) |
+| Messages flottants | Bibliothèque, jours, plages horaires ou journée entière avec fréquence en minutes, bannière et/ou notification, plafonds et arbitrage (FLOAT-01…07) |
 | Santé | Carnet protégé, traitements prescrits avec rappels (sans suggestion de dose), aide immédiate 15 / 112 / 3114 / 114 (HEALTH-01/02/04/05/07) |
 | Foyer | Listes, dépenses (HOME-02, FIN-02) |
 | Paramètres | Modules, semaine type, heures silencieuses, mode Pause, moment soucis, mode professionnel confidentiel, sauvegarde chiffrée, export JSON, suppression totale (UX-01, SEC-01…07) |

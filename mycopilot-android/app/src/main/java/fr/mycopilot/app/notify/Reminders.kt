@@ -109,14 +109,16 @@ class ReminderEngine(
         nextFloatingAt(m, System.currentTimeMillis())?.let { set(ReminderKind.FLOAT, m.id, it) }
     }
 
-    /** Prochain passage : jours, heures fixes et plages horaires, contexte de la semaine type (FLOAT-04/05). */
+    /** Prochain passage : jours, heures fixes, plages horaires et journée entière, contexte de la semaine type (FLOAT-04/05). */
     fun nextFloatingAt(m: FloatingMessageEntity, now: Long): Long? {
         if (!m.enabled) return null
-        val week = settings.value.week
+        val s = settings.value
         return FloatingSchedule.next(
             m.id, FloatingSchedule.parseDays(m.days), FloatingSchedule.windowsOf(m.windows, m.timeMinutes, m.jitterMin),
             m.intervalMin, m.randomize, now,
-            allowedOn = { day -> m.contextFilter.isBlank() || DayDefaults.contextFor(day, week).name == m.contextFilter },
+            allowedOn = { day -> m.contextFilter.isBlank() || DayDefaults.contextFor(day, s.week).name == m.contextFilter },
+            // Journée entière : en dehors des heures silencieuses, où les messages flottants seraient abandonnés.
+            wholeDay = FloatingSchedule.wakingHours(s.quietStartMin, s.quietEndMin),
         )
     }
 

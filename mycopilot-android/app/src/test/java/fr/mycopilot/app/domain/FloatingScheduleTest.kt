@@ -66,4 +66,51 @@ class FloatingScheduleTest {
             FloatingSchedule.describe(weekdays, listOf(TimeWindow(540, 720), TimeWindow(870, 870)), 60))
         assertEquals("mar., jeu. · 9 h 20", FloatingSchedule.describe(setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), listOf(TimeWindow(560, 560)), 0))
     }
+
+    @Test fun eachRangeHasItsOwnFrequencyInMinutes() {
+        val w = FloatingSchedule.parseWindows("870/15;540-600/20;840-960;J/45")
+        assertEquals(listOf(TimeWindow.wholeDay(45), TimeWindow(540, 600, 20), TimeWindow(840, 960), TimeWindow(870, 870)), w)
+        assertTrue(w[0].allDay && !w[0].isFixed)
+        assertEquals("J/45;540-600/20;840-960;870", FloatingSchedule.formatWindows(w))
+        // La plage sans fréquence propre (v2) prend celle du message : ici toutes les heures.
+        val occ = FloatingSchedule.occurrences(1, monday, w.drop(1), 60, randomize = false)
+        assertEquals(listOf(540, 560, 580, 600, 840, 870, 900, 960), occ)
+        // Fréquence saisie à la main : toutes les 25 minutes, décalage borné à la moitié.
+        val r = FloatingSchedule.occurrences(9, monday, listOf(TimeWindow(600, 700, 25)), 0, randomize = true)
+        assertEquals(5, r.size)
+        r.forEachIndexed { k, t -> assertTrue("$t", t in (600 + k * 25)..minOf(600 + k * 25 + 12, 700)) }
+        assertEquals("toutes les 25 min", FloatingSchedule.frequencyLabel(25))
+        assertEquals("toutes les 90 min", FloatingSchedule.frequencyLabel(90))
+        assertEquals("toutes les 2 h", FloatingSchedule.frequencyLabel(120))
+        assertTrue(FloatingSchedule.isValidInterval(5) && FloatingSchedule.isValidInterval(720))
+        assertTrue(!FloatingSchedule.isValidInterval(4) && !FloatingSchedule.isValidInterval(721) && !FloatingSchedule.isValidInterval(null))
+    }
+
+    @Test fun wholeDayCoversWakingHoursOnly() {
+        val waking = FloatingSchedule.wakingHours(21 * 60 + 30, 7 * 60)
+        assertEquals(listOf(TimeWindow(420, 21 * 60 + 29)), waking)
+        assertEquals(FloatingSchedule.ALL_HOURS, FloatingSchedule.wakingHours(0, 0))
+        assertEquals(listOf(TimeWindow(0, 779), TimeWindow(840, 1439)), FloatingSchedule.wakingHours(13 * 60, 14 * 60))
+        assertEquals("De 7 h à 21 h 30, en dehors des heures silencieuses", FloatingSchedule.wakingLabel(21 * 60 + 30, 7 * 60))
+
+        // Toutes les 3 h de 7 h à 21 h 30 : 7 h, 10 h, 13 h, 16 h, 19 h.
+        val day = listOf(TimeWindow.wholeDay(180))
+        assertEquals(listOf(420, 600, 780, 960, 1140), FloatingSchedule.occurrences(4, monday, day, 0, randomize = false, wholeDay = waking))
+        FloatingSchedule.occurrences(4, monday, day, 0, randomize = true, wholeDay = waking).forEach { assertTrue("$it", it in 420..1289) }
+        // Une fois dans la journée : un seul passage, jamais pendant les heures silencieuses.
+        val once = FloatingSchedule.occurrences(4, monday, listOf(TimeWindow.wholeDay(0)), 0, randomize = true, wholeDay = waking)
+        assertEquals(1, once.size)
+        assertTrue(once.single() in 420..1289)
+        // Lundi 22 h → mardi 7 h.
+        assertEquals(at(monday.plusDays(1), 7), FloatingSchedule.next(4, weekdays, day, 0, false, at(monday, 22), today = monday, wholeDay = waking))
+        assertEquals("Tous les jours · journée entière toutes les 3 h", FloatingSchedule.describe(DayOfWeek.entries.toSet(), day, 0))
+        assertEquals("En semaine · 9 h–10 h toutes les 20 min, 14 h–16 h une fois",
+            FloatingSchedule.describe(weekdays, listOf(TimeWindow(540, 600, 20), TimeWindow(840, 960, 0)), 60))
+    }
+
+    @Test fun dailyLoadCountsPassagesAndTheClosestGap() {
+        assertEquals(7 to 30, FloatingSchedule.dailyLoad(listOf(TimeWindow(540, 720, 30)), 0))
+        assertEquals(1 to null, FloatingSchedule.dailyLoad(listOf(TimeWindow(600, 600)), 0))
+        assertEquals(29 to 30, FloatingSchedule.dailyLoad(listOf(TimeWindow.wholeDay(30)), 0, FloatingSchedule.wakingHours(21 * 60 + 30, 7 * 60)))
+    }
 }

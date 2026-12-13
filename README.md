@@ -22,7 +22,7 @@ npm test         # scénarios de recette A1 à A8
 Application Android (Kotlin, Jetpack Compose) issue du cahier des spécifications fonctionnelles MY COPILOT v1.1 :
 tâches, **vide-tête TDAH à la voix** (dictée continue, moment soucis), **widgets** vide-tête et tâches du jour (2 × 2), moment soucis, **aide au démarrage** (démarreur, mode
 brouillard « une chose à la fois », menu d'activités, prévu / vécu, lancement en un geste, « où en étais-je ? »), agenda (et agendas Google/Outlook du téléphone),
-focus/Pomodoro, NeuroCompass, SelfControl, messages flottants (jours, plages horaires, notification), sauvegarde
+focus/Pomodoro, NeuroCompass, SelfControl, messages flottants (jours, plages horaires ou journée entière, fréquence en minutes, notification), sauvegarde
 chiffrée, projets,
 foyer, carnet santé et vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
 AWS Skill Builder…) et de vos identifiants, chiffrés sur l'appareil.
