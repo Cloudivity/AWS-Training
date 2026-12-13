@@ -28,6 +28,7 @@ data class BackupSummary(
             "floating_messages" to "messages flottants", "list_items" to "éléments de liste", "expenses" to "dépenses",
             "health_entries" to "entrées santé", "captures" to "captures",
             "activities" to "activités du menu", "experiences" to "expériences prévu / vécu",
+            "weights" to "pesées", "lab_tests" to "analyses suivies", "lab_results" to "résultats d'analyses",
         )
     }
 }
@@ -40,7 +41,7 @@ object BackupData {
     const val FORMAT = 2
 
     /** Version de base jusqu'à laquelle [upgrade] sait mettre à niveau une sauvegarde (vérifié par les tests). */
-    const val UPGRADES_TO = 3
+    const val UPGRADES_TO = 4
     private val SKIP_TABLES = setOf("room_master_table", "android_metadata", "sqlite_sequence")
     private const val BLOB_KEY = "\$base64"
 
@@ -129,6 +130,7 @@ object BackupData {
             }
             data.put("activities", rows)
         }
+        // Migration 3 → 4 : poids et analyses de sang, tables nouvelles et vides (rien à transformer).
     }
 
     private fun parse(json: String): JSONObject {

@@ -21,6 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HomeListEntity::class, ListItemEntity::class, ExpenseEntity::class,
         HabitEntity::class, HabitLogEntity::class,
         ActivityEntity::class, ExperienceEntity::class, TaskLauncherEntity::class, StarterLogEntity::class,
+        WeightEntity::class, LabTestEntity::class, LabPanelEntity::class, LabResultEntity::class,
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -39,10 +40,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun home(): HomeDao
     abstract fun habits(): HabitDao
     abstract fun activation(): ActivationDao
+    abstract fun measures(): MeasuresDao
 
     companion object {
         const val NAME = "mycopilot.db"
-        const val VERSION = 3
+        const val VERSION = 4
 
         /** v2 : créneaux, fréquence et affichage des messages flottants (l'heure fixe v1 devient un créneau). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -82,11 +84,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 : suivi du poids et des analyses de sang (analyses définies par l'utilisateur). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `weights` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `day` INTEGER NOT NULL, `kg` REAL NOT NULL, `note` TEXT NOT NULL, `at` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_weights_day` ON `weights` (`day`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lab_tests` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `refLow` REAL, `refHigh` REAL, `category` TEXT NOT NULL, `note` TEXT NOT NULL, `active` INTEGER NOT NULL, `position` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lab_panels` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `day` INTEGER NOT NULL, `lab` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_panels_day` ON `lab_panels` (`day`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lab_results` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `panelId` INTEGER NOT NULL, `testId` INTEGER NOT NULL, `value` REAL NOT NULL, `refLow` REAL, `refHigh` REAL, `note` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_panelId` ON `lab_results` (`panelId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_testId` ON `lab_results` (`testId`)")
+            }
+        }
+
         /**
          * Migrations explicites : une mise à jour de l'application ne supprime jamais les données.
          * Chaque migration a son équivalent pour les sauvegardes dans `BackupData.upgrade`.
          */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun build(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)

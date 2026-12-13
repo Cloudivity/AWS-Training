@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.mycopilot.app.data.db.AppDatabase
 import fr.mycopilot.app.data.db.FloatDisplay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -89,6 +90,30 @@ class MigrationTest {
             assertEquals(fr.mycopilot.app.data.Seed.activities.map { it.title }.toSet(), menu.map { it.title }.toSet())
             assertTrue(db.activation().experiences().isEmpty())
             assertTrue(db.activation().launchers(1).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun version3DatabaseKeepsItsDataAndGetsEmptyWeightAndLabTables() = runBlocking {
+        val name = "migration-v3.db"
+        create(3, name, listOf(
+            "INSERT INTO health_entries (id, type, label, value, unit, context, note, provenance, at) VALUES (1, 'MESURE', 'Tension', 12.5, 'cmHg', '', '', 'MANUELLE', 1)",
+        ))
+        val db = AppDatabase.build(ctx, name)
+        try {
+            assertEquals("Tension", db.health().observe().first().single().label)
+            val m = db.measures()
+            assertTrue(m.weights().isEmpty())
+            assertTrue(m.tests().isEmpty())
+            // Les nouvelles tables sont utilisables tout de suite.
+            val test = m.upsertTest(fr.mycopilot.app.data.db.LabTestEntity(name = "Ferritine", unit = "µg/L", refLow = 20.0))
+            val panel = m.upsertPanel(fr.mycopilot.app.data.db.LabPanelEntity(day = 100))
+            m.insertResults(listOf(fr.mycopilot.app.data.db.LabResultEntity(panelId = panel, testId = test, value = 42.0, refLow = 20.0)))
+            m.upsertWeight(fr.mycopilot.app.data.db.WeightEntity(day = 100, kg = 70.5))
+            assertEquals(42.0, m.observeResults().first().single().result.value, 0.0)
+            assertEquals(70.5, m.weights().single().kg, 0.0)
         } finally {
             db.close()
         }

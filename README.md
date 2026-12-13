@@ -24,7 +24,7 @@ tâches, **vide-tête TDAH à la voix** (dictée continue, moment soucis), **wid
 brouillard « une chose à la fois », menu d'activités, prévu / vécu, lancement en un geste, « où en étais-je ? »), agenda (et agendas Google/Outlook du téléphone),
 focus/Pomodoro, NeuroCompass, SelfControl, messages flottants (jours, plages horaires ou journée entière, fréquence en minutes, notification), sauvegarde
 chiffrée, projets,
-foyer, carnet santé et vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
+foyer, carnet santé avec **suivi du poids et des analyses de sang** (analyses définies par vous, courbes, intervalles de vos comptes rendus) et vidéothèque avec **intégration directe des sites de formation** (Udemy, Cantrill, Whizlabs, Pluralsight,
 AWS Skill Builder…) et de vos identifiants, chiffrés sur l'appareil.
 Le code et la documentation se trouvent dans [`mycopilot-android/`](mycopilot-android/README.md).
 

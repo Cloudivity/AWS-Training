@@ -2,6 +2,7 @@ package fr.mycopilot.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -233,6 +234,37 @@ interface HealthDao {
     @Query("SELECT * FROM treatments WHERE active = 1 AND reminderTime IS NOT NULL") suspend fun treatmentsWithReminder(): List<TreatmentEntity>
     @Upsert suspend fun upsertTreatment(t: TreatmentEntity): Long
     @Delete suspend fun deleteTreatment(t: TreatmentEntity)
+}
+
+/** Poids et analyses de sang (espace Santé). */
+@Dao
+interface MeasuresDao {
+    @Query("SELECT * FROM weights ORDER BY day DESC, at DESC") fun observeWeights(): Flow<List<WeightEntity>>
+    @Query("SELECT * FROM weights ORDER BY day DESC, at DESC") suspend fun weights(): List<WeightEntity>
+    @Upsert suspend fun upsertWeight(w: WeightEntity): Long
+    @Delete suspend fun deleteWeight(w: WeightEntity)
+
+    @Query("SELECT * FROM lab_tests ORDER BY active DESC, position, name COLLATE NOCASE") fun observeTests(): Flow<List<LabTestEntity>>
+    @Query("SELECT * FROM lab_tests ORDER BY active DESC, position, name COLLATE NOCASE") suspend fun tests(): List<LabTestEntity>
+    @Query("SELECT * FROM lab_tests WHERE id = :id") suspend fun test(id: Long): LabTestEntity?
+    @Query("SELECT * FROM lab_tests WHERE id = :id") fun observeTest(id: Long): Flow<LabTestEntity?>
+    @Upsert suspend fun upsertTest(t: LabTestEntity): Long
+    @Delete suspend fun deleteTest(t: LabTestEntity)
+
+    @Query("SELECT * FROM lab_panels ORDER BY day DESC, id DESC") fun observePanels(): Flow<List<LabPanelEntity>>
+    @Query("SELECT * FROM lab_panels WHERE id = :id") suspend fun panel(id: Long): LabPanelEntity?
+    @Upsert suspend fun upsertPanel(p: LabPanelEntity): Long
+    @Delete suspend fun deletePanel(p: LabPanelEntity)
+
+    @Query("SELECT * FROM lab_results WHERE panelId = :panelId") suspend fun resultsOf(panelId: Long): List<LabResultEntity>
+    @Query("SELECT * FROM lab_results WHERE testId = :testId") suspend fun resultsFor(testId: Long): List<LabResultEntity>
+    @Insert suspend fun insertResults(r: List<LabResultEntity>)
+    @Query("DELETE FROM lab_results WHERE panelId = :panelId") suspend fun deleteResultsOf(panelId: Long)
+    @Query("DELETE FROM lab_results WHERE testId = :testId") suspend fun deleteResultsFor(testId: Long)
+
+    /** Tous les résultats avec la date de leur prise de sang, du plus ancien au plus récent. */
+    @Query("SELECT r.*, p.day AS day, p.lab AS lab FROM lab_results r JOIN lab_panels p ON p.id = r.panelId ORDER BY p.day, p.id")
+    fun observeResults(): Flow<List<LabResultWithDay>>
 }
 
 @Dao

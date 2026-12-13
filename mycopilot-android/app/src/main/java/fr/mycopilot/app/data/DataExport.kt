@@ -11,7 +11,11 @@ import org.json.JSONObject
  * jamais exportés (ils ne sont pas dans la base) ; les espaces sensibles ne le sont que sur choix explicite.
  */
 object DataExport {
-    private val SENSITIVE_TABLES = setOf("journal", "health_entries", "treatments", "expenses")
+    // Santé (carnet, traitements, poids, analyses de sang), journal et dépenses : seulement sur choix explicite.
+    internal val SENSITIVE_TABLES = setOf(
+        "journal", "health_entries", "treatments", "expenses",
+        "weights", "lab_tests", "lab_panels", "lab_results",
+    )
     private val SKIP_TABLES = setOf("room_master_table", "android_metadata", "sqlite_sequence")
 
     fun export(db: AppDatabase, includeSensitive: Boolean): String {

@@ -2,10 +2,12 @@ package fr.mycopilot.app.ui.health
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +32,9 @@ fun HealthScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
     val entries by c.db.health().observe().collectAsStateWithLifecycle(emptyList())
     val treatments by c.db.health().observeTreatments().collectAsStateWithLifecycle(emptyList())
+    val weights by c.db.measures().observeWeights().collectAsStateWithLifecycle(emptyList())
+    val labTests by c.db.measures().observeTests().collectAsStateWithLifecycle(emptyList())
+    val panels by c.db.measures().observePanels().collectAsStateWithLifecycle(emptyList())
     var filter by remember { mutableStateOf<HealthType?>(null) }
     var entryDialog by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var treatmentDialog by remember { mutableStateOf<TreatmentEntity?>(null) }
@@ -42,6 +47,15 @@ fun HealthScreen(nav: NavController) {
         SensitiveGate("Santé") {
             ScrollColumn(padding) {
                 Text("Carnet personnel : aucune interprétation médicale, aucune suggestion de dose. En cas d'urgence, appelez le 15 ou le 112.", style = MaterialTheme.typography.bodySmall)
+                SectionCard("Suivi") {
+                    TrackingRow(Icons.Default.MonitorWeight, "Poids",
+                        weights.firstOrNull()?.let { "${fr.mycopilot.app.domain.Num.format(it.kg, 1)} kg · ${listDate(it.day)}" } ?: "Aucune pesée") { nav.go("weight") }
+                    TrackingRow(Icons.Default.Bloodtype, "Analyses de sang",
+                        listOfNotNull(
+                            if (labTests.isEmpty()) "Aucune analyse suivie" else if (labTests.size == 1) "1 analyse suivie" else "${labTests.size} analyses suivies",
+                            panels.firstOrNull()?.let { "dernière prise de sang : ${listDate(it.day)}" },
+                        ).joinToString(" · ")) { nav.go("labs") }
+                }
                 SectionCard("Traitements prescrits", trailing = {
                     IconButton(onClick = { treatmentDialog = TreatmentEntity(name = "") }) { Icon(Icons.Default.Add, "Ajouter un traitement") }
                 }) {
@@ -143,6 +157,18 @@ fun HealthScreen(nav: NavController) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun TrackingRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

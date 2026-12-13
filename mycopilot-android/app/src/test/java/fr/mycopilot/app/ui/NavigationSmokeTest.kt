@@ -33,6 +33,7 @@ class NavigationSmokeTest {
     private data class Ids(
         val task: Long, val goal: Long, val project: Long, val decision: Long, val blocker: Long, val event: Long,
         val note: Long, val platform: Long, val video: Long, val localVideo: Long, val list: Long, val journal: Long,
+        val labTest: Long, val panel: Long,
     )
 
     private fun seed(c: AppContainer): Ids = runBlocking {
@@ -53,7 +54,11 @@ class NavigationSmokeTest {
         val list = c.db.home().upsertList(HomeListEntity(name = "Courses", kind = ListKind.COURSES))
         val journal = c.db.selfControl().upsertJournal(JournalEntity(note = "Test"))
         c.db.checkIns().upsert(CheckInEntity(fatigue = 5, energy = 6))
-        Ids(task, goal, project, decision, blocker, event, note, platform, video, localVideo, list, journal)
+        c.db.measures().upsertWeight(WeightEntity(day = Dates.todayEpoch() - 3, kg = 71.8))
+        c.db.measures().upsertWeight(WeightEntity(day = Dates.todayEpoch(), kg = 72.4))
+        val labTest = c.measures.saveTest(LabTestEntity(name = "Ferritine", unit = "µg/L", refLow = 20.0, refHigh = 200.0))
+        val panel = c.measures.savePanel(LabPanelEntity(day = Dates.todayEpoch()), listOf(LabResultEntity(panelId = 0, testId = labTest, value = 15.0, refLow = 20.0, refHigh = 200.0)))
+        Ids(task, goal, project, decision, blocker, event, note, platform, video, localVideo, list, journal, labTest, panel)
     }
 
     @Test
@@ -75,7 +80,7 @@ class NavigationSmokeTest {
             "decision/${ids.project}/0", "decision/${ids.project}/${ids.decision}", "blocker/${ids.project}/0", "blocker/${ids.project}/${ids.blocker}",
             "agenda", "event/0", "event/${ids.event}", "notes", "note/0", "note/${ids.note}",
             "selfcontrol", "stop", "calm", "journal", "journal/0", "journal/${ids.journal}", "floating", "vocal", "ifthen",
-            "health", "help", "home", "list/${ids.list}", "expenses",
+            "health", "help", "weight", "labs", "labs/panel/0", "labs/panel/${ids.panel}", "labs/test/${ids.labTest}", "labs/test/999", "home", "list/${ids.list}", "expenses",
             "neuro", "checkin", "habits", "share",
             "braindump", "braindump?voice=true", "floatingMessage/0", "floatingMessage/1", "event/0?day=${Dates.todayEpoch()}&title=${enc("Dentiste")}&min=600",
         )

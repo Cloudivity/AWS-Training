@@ -317,6 +317,10 @@ private fun MainNav(container: AppContainer) {
                 composable("ifthen") { IfThenScreen(nav) }
 
                 composable("health") { HealthScreen(nav) }
+                composable("weight") { fr.mycopilot.app.ui.health.WeightScreen(nav) }
+                composable("labs") { fr.mycopilot.app.ui.health.LabsScreen(nav) }
+                composable("labs/panel/{id}", listOf(longArg("id"))) { fr.mycopilot.app.ui.health.LabPanelScreen(nav, it.long("id")) }
+                composable("labs/test/{id}", listOf(longArg("id"))) { fr.mycopilot.app.ui.health.LabTestScreen(nav, it.long("id")) }
                 composable("help") { HelpScreen(nav) }
                 composable("home") { HomeListsScreen(nav) }
                 composable("list/{id}", listOf(longArg("id"))) { ListDetailScreen(nav, it.long("id")) }

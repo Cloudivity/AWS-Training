@@ -13,8 +13,12 @@ import fr.mycopilot.app.data.db.AppDatabase
 import fr.mycopilot.app.data.db.FloatDisplay
 import fr.mycopilot.app.data.db.FloatingMessageEntity
 import fr.mycopilot.app.data.db.JournalEntity
+import fr.mycopilot.app.data.db.LabPanelEntity
+import fr.mycopilot.app.data.db.LabResultEntity
+import fr.mycopilot.app.data.db.LabTestEntity
 import fr.mycopilot.app.data.db.Space
 import fr.mycopilot.app.data.db.TaskEntity
+import fr.mycopilot.app.data.db.WeightEntity
 import fr.mycopilot.app.data.prefs.SettingsStore
 import fr.mycopilot.app.security.SecretCipher
 import kotlinx.coroutines.runBlocking
@@ -134,6 +138,30 @@ class BackupTest {
         // Les nouveaux éléments reçoivent des identifiants libres.
         val newId = db.tasks().upsert(TaskEntity(title = "Après restauration"))
         assertTrue(newId > tasks.maxOf { it.id })
+    }
+
+    @Test
+    fun weightAndLabResultsAreBackedUpAndRestored() = runBlocking {
+        val repo = MeasuresRepository(db)
+        db.measures().upsertWeight(WeightEntity(day = 100, kg = 72.4, note = "matin"))
+        val test = repo.saveTest(LabTestEntity(name = "Ferritine", unit = "µg/L", refLow = 20.0, refHigh = 200.0))
+        val panel = repo.savePanel(LabPanelEntity(day = 100, lab = "Labo"), listOf(LabResultEntity(panelId = 0, testId = test, value = 15.0, refLow = 20.0, refHigh = 200.0)))
+
+        val manager = BackupManager(ctx, db, settings, null, null, null, JvmCipher())
+        val file = manager.create(password)
+        db.clearAllTables()
+
+        val (summary, json) = manager.open(file, password)
+        assertTrue(summary.describe(), summary.describe().contains("pesées") && summary.describe().contains("résultats d'analyses"))
+        assertEquals(1, summary.counts["lab_results"])
+        manager.restore(json)
+
+        assertEquals(72.4, db.measures().weights().single().kg, 0.0)
+        assertEquals("matin", db.measures().weights().single().note)
+        val restored = db.measures().test(test)!!
+        assertEquals(200.0, restored.refHigh!!, 0.0)
+        assertEquals("Labo", db.measures().panel(panel)!!.lab)
+        assertEquals(listOf(15.0), db.measures().resultsOf(panel).map { it.value })
     }
 
     @Test

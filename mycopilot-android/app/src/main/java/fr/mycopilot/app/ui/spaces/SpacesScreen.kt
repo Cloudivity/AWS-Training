@@ -44,6 +44,8 @@ private val TILES = listOf(
     SpaceTile("SelfControl", "STOP, calme, journal", Icons.Default.SelfImprovement, "selfcontrol", Module.SELFCONTROL),
     SpaceTile("Rappels flottants", "Messages choisis", Icons.Default.ChatBubble, "floating", Module.FLOTTANTS),
     SpaceTile("Carnet santé", "Privé, protégé", Icons.Default.Favorite, "health", Module.SANTE),
+    SpaceTile("Poids", "Courbe et moyenne sur 7 jours", Icons.Default.MonitorWeight, "weight", Module.SANTE),
+    SpaceTile("Analyses de sang", "Vos analyses, vos résultats", Icons.Default.Bloodtype, "labs", Module.SANTE),
     SpaceTile("Foyer", "Listes et dépenses", Icons.Default.Home, "home", Module.FOYER),
     SpaceTile("Assistant", "Demande en langage naturel", Icons.Default.AutoAwesome, "assistant"),
     SpaceTile("Recherche", "Tout retrouver", Icons.Default.Search, "search"),

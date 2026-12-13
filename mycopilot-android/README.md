@@ -1,4 +1,4 @@
-# MY COPILOT — application Android (1.3)
+# MY COPILOT — application Android (1.5)
 
 Implémentation Android du *Cahier des spécifications fonctionnelles MY COPILOT v1.1* (périmètre V1, §26) :
 Android 12+ (cible Pixel 8a), interface en français, données locales, sans compte ni publicité.
@@ -174,6 +174,32 @@ téléphone.
 Réglages : Paramètres › *Brouillard et motivation* (mode brouillard toute la journée, suggestion automatique, lecture à
 voix haute, demander « Comment c'était ? »).
 
+## Poids et analyses de sang
+
+Carnet santé › **Suivi**, ou Espaces › *Poids* / *Analyses de sang*. Ces écrans font partie de l'espace Santé : ils
+sont protégés comme le reste du carnet et n'apparaissent ni sur l'écran verrouillé ni dans les widgets.
+
+* **Poids** : saisie en kilos (virgule acceptée, date modifiable, note facultative ; une valeur improbable comme
+  « 724 » est signalée). *En bref* : dernière pesée, moyenne sur 7 jours et son écart sur 30 jours (« historique trop
+  court » tant qu'il n'y a pas assez de pesées). Courbe sur 1 mois, 3 mois, 1 an ou tout : les pesées en points, la
+  moyenne sur 7 jours en ligne (le poids varie naturellement d'un jour à l'autre) ; un appui ou un glissement lit la
+  valeur à une date. Historique modifiable, suppression annulable. Aucun objectif, aucun jugement.
+* **Analyses définies par vous** : *Ajouter une analyse* (nom, unité, intervalle de référence — min, max ou les deux —
+  recopié de votre compte rendu, catégorie, note), ou *Analyses courantes…* pour cocher des analyses fréquentes
+  (ferritine, vitamine D, TSH, glycémie, bilan lipidique, CRP…) avec leur unité habituelle et **sans intervalle** : il
+  varie selon les laboratoires, vous le recopiez.
+* **Prise de sang** : date, laboratoire, une valeur par analyse (laisser vide ce qui n'a pas été dosé), note. Chaque
+  résultat garde l'intervalle de son compte rendu, modifiable pour cette prise de sang ; une analyse encore sans
+  intervalle reprend celui saisi. Suppression avec confirmation, annulable.
+* **Fiche d'une analyse** : dernier résultat, courbe avec l'intervalle de référence (bande grise, bornes en pointillés
+  nommées), liste de tous les résultats ; « Proposer à chaque prise de sang » se désactive pour une analyse ponctuelle
+  (son historique est conservé).
+* L'application **compare** chaque valeur à l'intervalle de votre compte rendu (« Dans l'intervalle », « Au-dessus de
+  l'intervalle », « En dessous de l'intervalle », toujours avec une icône et un texte) : **aucune interprétation
+  médicale**, seul votre médecin interprète.
+* Ces données sont incluses dans la sauvegarde chiffrée ; dans l'export JSON, seulement si vous incluez les espaces
+  sensibles. La base passe en version 4 par une migration qui conserve toutes les données existantes.
+
 ## Widgets de l'écran d'accueil
 
 Appui long sur l'écran d'accueil › *Widgets* › MY COPILOT. Quatre widgets, redimensionnables, en mode clair ou sombre.
@@ -244,7 +270,7 @@ local et testé.
 | NeuroCompass | Check-in facultatif, modes explicables, tendances descriptives, catalogue d'habitudes (NC-01…09, HAB-01…04) |
 | SelfControl | STOP et règle des 3 secondes, calme (respiration, ancrage…), journal protégé, Si… alors…, coach vocal volontaire (SC-01…13) |
 | Messages flottants | Bibliothèque, jours, plages horaires ou journée entière avec fréquence en minutes, bannière et/ou notification, plafonds et arbitrage (FLOAT-01…07) |
-| Santé | Carnet protégé, traitements prescrits avec rappels (sans suggestion de dose), aide immédiate 15 / 112 / 3114 / 114 (HEALTH-01/02/04/05/07) |
+| Santé | Carnet protégé, traitements prescrits avec rappels (sans suggestion de dose), suivi du poids et des analyses de sang définies par vous (courbes, intervalles de référence de vos comptes rendus, sans interprétation), aide immédiate 15 / 112 / 3114 / 114 (HEALTH-01/02/04/05/07) |
 | Foyer | Listes, dépenses (HOME-02, FIN-02) |
 | Paramètres | Modules, semaine type, heures silencieuses, mode Pause, moment soucis, mode professionnel confidentiel, sauvegarde chiffrée, export JSON, suppression totale (UX-01, SEC-01…07) |
 
@@ -261,13 +287,18 @@ local et testé.
 * `calendar/` : lecture des agendas du téléphone (CalendarContract).
 * `widget/` : widgets de l'écran d'accueil (contenu calculé par `domain/WidgetContent.kt`), tuile des réglages rapides.
 * `domain/Activation.kt` : écart prévu / vécu, tirage pondéré du menu, remèdes du démarreur, ordre du mode brouillard.
+* `domain/Measures.kt` : nombres à la française, moyenne du poids sur 7 jours, position d'un résultat par rapport à
+  l'intervalle, analyses courantes ; `data/Measures.kt` : prises de sang enregistrées en une transaction, suppressions
+  annulables ; `ui/health/MeasureChart.kt` : courbe (une seule échelle, lecture au doigt, bande de référence).
 * `data/Activation.kt` : démarrage d'une tâche (statut, minuteur, kit), paris et notations, ouverture des liens, fichiers, applications et numéros.
 
 ## Tests
 
-`./gradlew testDebugUnitTest` (121 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
-sur la vraie base), dictée continue (règles, et parcours écran avec reconnaissance simulée), planification des messages
-flottants, migrations de la base v1 → v2 → v3, contenu de départ créé une seule fois, sauvegarde (chiffrement, falsification, restauration complète, sauvegarde
+`./gradlew testDebugUnitTest` (141 tests) : analyse vocale, vide-tête (découpage, suggestions, rangement et annulation
+sur la vraie base), poids et analyses de sang (moyenne sur 7 jours, intervalles, prise de sang remplacée, suppressions
+annulées, export sans les données de santé, et parcours écran : pesée, analyse créée par l'utilisateur, prise de sang
+sous l'intervalle), dictée continue (règles, et parcours écran avec reconnaissance simulée), planification des messages
+flottants, migrations de la base v1 → v2 → v3 → v4, contenu de départ créé une seule fois, sauvegarde (chiffrement, falsification, restauration complète, sauvegarde
 ancienne, rotation automatique), moment soucis et invitation du soir, agendas du téléphone (fournisseur simulé),
 planification, Pomodoro, coffre d'identifiants et domaines, scripts de remplissage, ouverture des vidéos, tablette,
 image dans l'image, tuile, prévu / vécu, menu, démarreur et mode brouillard (règles, et parcours écran : découper

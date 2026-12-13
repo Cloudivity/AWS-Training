@@ -1,5 +1,6 @@
 package fr.mycopilot.app.data.db
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -392,6 +393,65 @@ data class TreatmentEntity(
     val prescriberInstructions: String = "",
     val reminderTime: Int? = null,
     val active: Boolean = true,
+)
+
+/* ------------------------- Poids et analyses de sang ------------------------- */
+
+/** Pesée en kilogrammes, à une date (jour local). Plusieurs par jour possibles : la courbe garde la dernière. */
+@Entity(tableName = "weights", indices = [Index("day")])
+data class WeightEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val kg: Double,
+    val note: String = "",
+    val at: Long = now(),
+)
+
+/**
+ * Analyse définie par l'utilisateur (« Ferritine », µg/L), avec l'intervalle de référence recopié de son compte rendu.
+ * [active] : proposée à la saisie d'une nouvelle prise de sang.
+ */
+@Entity(tableName = "lab_tests")
+data class LabTestEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val unit: String = "",
+    val refLow: Double? = null,
+    val refHigh: Double? = null,
+    val category: String = "",
+    val note: String = "",
+    val active: Boolean = true,
+    val position: Int = 0,
+    val createdAt: Long = now(),
+)
+
+/** Prise de sang : date du prélèvement et laboratoire. */
+@Entity(tableName = "lab_panels", indices = [Index("day")])
+data class LabPanelEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val lab: String = "",
+    val note: String = "",
+    val createdAt: Long = now(),
+)
+
+/** Résultat d'une analyse lors d'une prise de sang, avec l'intervalle imprimé sur ce compte rendu. */
+@Entity(tableName = "lab_results", indices = [Index("panelId"), Index("testId")])
+data class LabResultEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val panelId: Long,
+    val testId: Long,
+    val value: Double,
+    val refLow: Double? = null,
+    val refHigh: Double? = null,
+    val note: String = "",
+)
+
+/** Résultat et date de sa prise de sang, pour les courbes et l'historique. */
+data class LabResultWithDay(
+    @Embedded val result: LabResultEntity,
+    val day: Long,
+    val lab: String,
 )
 
 /* --------------------------------- Foyer ---------------------------------- */

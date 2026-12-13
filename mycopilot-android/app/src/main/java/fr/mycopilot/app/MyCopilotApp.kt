@@ -39,6 +39,9 @@ class AppContainer(app: Application) {
     val undo = UndoBus()
     val tasks = TaskRepository(db, reminders, undo)
 
+    /** Poids et analyses de sang. */
+    val measures = fr.mycopilot.app.data.MeasuresRepository(db)
+
     /** Agir avant l'envie : démarrage en un geste, prévu / vécu, démarreur. */
     val activation = fr.mycopilot.app.data.ActivationService(app, db, settings, tasks, focus, reminders)
     val vault = CredentialVault(PrefsKeyValueStore(app), KeystoreCipher())

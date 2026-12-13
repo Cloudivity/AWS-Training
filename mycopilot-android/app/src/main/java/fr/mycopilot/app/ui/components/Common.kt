@@ -231,7 +231,7 @@ fun LabeledSwitch(label: String, checked: Boolean, description: String? = null, 
 }
 
 @Composable
-fun DateButton(label: String, epochDay: Long?, modifier: Modifier = Modifier, onChange: (Long?) -> Unit) {
+fun DateButton(label: String, epochDay: Long?, modifier: Modifier = Modifier, clearable: Boolean = true, onChange: (Long?) -> Unit) {
     val ctx = LocalContext.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = {
@@ -240,7 +240,7 @@ fun DateButton(label: String, epochDay: Long?, modifier: Modifier = Modifier, on
         }, modifier = Modifier.weight(1f)) {
             Text("$label : " + (epochDay?.let { Dates.relativeDay(it) } ?: "aucune"), maxLines = 1)
         }
-        if (epochDay != null) IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, "Effacer $label") }
+        if (clearable && epochDay != null) IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, "Effacer $label") }
     }
 }
 
