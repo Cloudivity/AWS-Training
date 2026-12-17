@@ -1,0 +1,78 @@
+NeuroDrive 1.0 - Installation sous Windows 10
+=============================================
+
+NeuroDrive est un assistant personnel de motivation et d'apprentissage.
+Il fonctionne entierement sur votre poste : vos donnees restent chez vous,
+chiffrees, et les fonctions essentielles marchent sans connexion Internet.
+
+1. Installer
+------------
+  1. Decompressez entierement l'archive (clic droit > Extraire tout).
+  2. Double-cliquez sur "Installer NeuroDrive.bat".
+     - Aucun droit administrateur n'est necessaire.
+     - Installation dans %LOCALAPPDATA%\Programs\NeuroDrive.
+     - Raccourcis "NeuroDrive" sur le Bureau et dans le menu Demarrer.
+     - Le script propose de lancer NeuroDrive a l'ouverture de session
+       (en arriere-plan : icone dans la zone de notification et rappels).
+  3. Si Windows SmartScreen affiche un avertissement, choisissez
+     "Informations complementaires" puis "Executer quand meme".
+
+2. Utiliser
+-----------
+  - Le raccourci NeuroDrive ouvre l'application dans une fenetre dediee
+    (Microsoft Edge en mode application, profil separe) ; aucune console
+    ne reste ouverte.
+  - L'icone NeuroDrive de la zone de notification (a cote de l'horloge)
+    donne acces a : Ouvrir, Commencer 5 minutes, Je n'arrive pas a commencer,
+    Suspendre les messages 1 heure, Quitter.
+  - Les messages flottants apparaissent en bas a droite, sans prendre le
+    focus clavier : Commencer 5 min, Reporter ou Ignorer. Horaires
+    silencieux, frequence et desactivation : Parametres > Messages flottants.
+  - Pendant une session, un bandeau discret en haut de l'ecran rappelle
+    l'objectif et le temps restant (pause, reprise, fin).
+
+3. Automatisation (facultative)
+-------------------------------
+  - VLC : indiquez pour un chapitre le fichier video local. NeuroDrive lance
+    VLC a la position enregistree, met en pause les autres videos VLC
+    qu'il pilote (celles deja en pause restent en pause) et relit la
+    position a la fin de la session. Les instances de VLC ouvertes
+    a la main sont signalees : mettez-les en pause vous-meme, ou activez
+    l'interface web de VLC (Parametres > Automatisation Windows).
+  - Bureaux virtuels : numero ou nom du bureau par formation ; bascule par
+    les raccourcis Windows (Ctrl+Win+fleches).
+  - OneNote, ressources, sites de formation : ouverts automatiquement.
+  - Le mode manuel desactive toute automatisation : NeuroDrive affiche
+    alors la liste des etapes a faire soi-meme.
+
+4. Donnees et confidentialite
+-----------------------------
+  - Fichier chiffre (AES-256-GCM) : data\neurodrive.dat ; la cle est
+    protegee par Windows (DPAPI, liee a votre compte) : data\cle.dpapi.
+  - Une copie de securite (.bak) est conservee a chaque sauvegarde.
+  - Export lisible et import : Parametres > Donnees et confidentialite.
+  - Suppression complete : Parametres > Donnees et confidentialite >
+    Supprimer toutes mes donnees.
+  - La surveillance des applications (messages en cas de distraction) et
+    l'assistant IA sont desactives par defaut et demandent votre accord
+    explicite. La voix n'est jamais enregistree : la dictee utilise la
+    reconnaissance vocale de Windows, hors connexion.
+  - Assistant IA facultatif (Claude, Anthropic) : seul le contexte minimal
+    du message est transmis (type de message, objectif, prochaine activite,
+    duree, service etudie) ; jamais votre prenom, votre journal, vos rappels,
+    vos evaluations ni votre historique.
+
+5. Mettre a jour / desinstaller
+-------------------------------
+  - Mise a jour : relancez "Installer NeuroDrive.bat" d'une version plus
+    recente ; le dossier data est conserve.
+  - Desinstallation : menu Demarrer > Desinstaller NeuroDrive (vous choisissez
+    de garder ou non vos donnees).
+
+6. En cas de probleme
+---------------------
+  - "demarrer.bat" (dossier d'installation) lance NeuroDrive avec une
+    console de diagnostic.
+  - Parametres > Automatisation Windows > Diagnostic verifie le compagnon Windows,
+    VLC, les bureaux virtuels et la dictee.
+  - Port utilise : NeuroDrive ecoute uniquement sur 127.0.0.1:3717.

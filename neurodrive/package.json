@@ -1,0 +1,18 @@
+{
+  "name": "neurodrive",
+  "version": "1.0.0",
+  "description": "NeuroDrive — assistant personnel de motivation et d'apprentissage, version locale pour Windows 10",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server/index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "start:demo": "node server/index.js --stockage=memoire --simulation",
+    "test": "node --test tests/recette.test.js",
+    "paquet:windows": "node outils/paquet-windows.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  }
+}

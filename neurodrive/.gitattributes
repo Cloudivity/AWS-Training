@@ -1,0 +1,6 @@
+# Scripts et textes destinés à Windows : fins de ligne CRLF quel que soit le poste de développement.
+*.bat text eol=crlf
+*.vbs text eol=crlf
+*.ps1 text eol=crlf
+LISEZMOI-INSTALLATION.txt text eol=crlf
+*.ico binary
