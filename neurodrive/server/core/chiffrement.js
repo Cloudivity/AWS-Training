@@ -29,21 +29,22 @@ function dechiffrer(enveloppe, cle) {
   return Buffer.concat([d.update(Buffer.from(enveloppe.donnees, 'base64')), d.final()]);
 }
 
-/** Exécute un court script PowerShell (Windows) et renvoie sa sortie texte. */
-function powershell(script, timeout = 30000) {
-  const encode = Buffer.from(script, 'utf16le').toString('base64');
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode], {
-    windowsHide: true, timeout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
-
-function dpapi(sens, base64) {
+/**
+ * Protège ou relit la clé avec DPAPI (portée utilisateur) via Windows PowerShell.
+ * Script lisible en clair (pas de commande encodée) ; la clé passe par une variable
+ * d'environnement du seul processus enfant, jamais par la ligne de commande.
+ */
+function dpapi(sens, base64, timeout = 30000) {
   if (!/^[A-Za-z0-9+/=]+$/.test(base64)) throw new Error('Clé mal formée.');
   const methode = sens === 'proteger' ? 'Protect' : 'Unprotect';
-  return powershell(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; `
-    + `$b=[Convert]::FromBase64String('${base64}'); `
+  const script = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; "
+    + '$b=[Convert]::FromBase64String($env:NEURODRIVE_CLE); '
     + `$r=[Security.Cryptography.ProtectedData]::${methode}($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser); `
-    + `[Console]::Out.Write([Convert]::ToBase64String($r))`);
+    + '[Console]::Out.Write([Convert]::ToBase64String($r))';
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    windowsHide: true, timeout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, NEURODRIVE_CLE: base64 },
+  }).trim();
 }
 
 /**
@@ -88,4 +89,4 @@ function supprimerCle(dossier) {
   for (const f of [FICHIER_DPAPI, FICHIER_LOCAL]) fs.rmSync(path.join(dossier, f), { force: true });
 }
 
-module.exports = { chiffrer, dechiffrer, obtenirCle, supprimerCle, powershell };
+module.exports = { chiffrer, dechiffrer, obtenirCle, supprimerCle };

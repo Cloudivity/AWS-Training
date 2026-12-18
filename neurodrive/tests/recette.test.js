@@ -706,3 +706,56 @@ test('Scripts Windows : fins de ligne CRLF, PowerShell en UTF-8 avec BOM', () =>
     if (/\.(bat|vbs|txt)$/.test(rel)) assert.ok(b.every((o) => o < 0x80), `${rel} : ASCII uniquement (page de codes de la console)`);
   }
 });
+
+/* =========================================================================================
+ * Antivirus : pas de schéma de lancement que les antivirus associent aux logiciels malveillants
+ * (script VBScript qui démarre un programme, rundll32, PowerShell encodé ou à fenêtre masquée).
+ * ========================================================================================= */
+test('Antivirus : aucun lanceur script, aucun schéma de lancement suspect', () => {
+  const lanceursScripts = (dossier) => fs.readdirSync(dossier).filter((f) => /\.(vbs|vbe|js|jse|wsf|wsh|hta)$/i.test(f));
+  assert.deepEqual(lanceursScripts(RACINE), [], 'pas de script Windows Script Host à la racine');
+  assert.deepEqual(lanceursScripts(path.join(RACINE, 'windows')), []);
+
+  const sources = [
+    ...fs.readdirSync(RACINE).filter((f) => f.endsWith('.bat')),
+    'server/index.js', 'server/plateforme/index.js', 'server/core/chiffrement.js',
+  ].map((rel) => [rel, fs.readFileSync(path.join(RACINE, rel), 'utf8')]);
+  for (const [rel, texte] of sources) {
+    // (en .bat, les commentaires et la suppression de l'ancien lanceur .vbs sont ignorés)
+    const code = rel.endsWith('.bat') ? texte.split(/\r?\n/).filter((l) => !/^\s*rem\b/i.test(l) && !/\bdel\b[^\n]*\.vbs/i.test(l)).join('\n') : texte.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    assert.doesNotMatch(code, /wscript\.exe|cscript\.exe|\.vbs\b/i, `${rel} : aucun lancement par Windows Script Host`);
+    assert.doesNotMatch(code, /rundll32/i, `${rel} : pas de rundll32`);
+    assert.doesNotMatch(code, /EncodedCommand|-enc\b/i, `${rel} : pas de commande PowerShell encodée`);
+    assert.doesNotMatch(code, /WindowStyle['",\s]+Hidden/i, `${rel} : pas de PowerShell à fenêtre masquée explicite`);
+  }
+  // Les raccourcis démarrent node.exe (binaire officiel signé) en mode lanceur.
+  const installeur = fs.readFileSync(path.join(RACINE, 'Installer NeuroDrive.bat'), 'utf8');
+  assert.match(installeur, /runtime\\node\.exe/);
+  assert.equal((installeur.match(/--lanceur --ouvrir/g) || []).length, 2, 'raccourcis et lancement final');
+  assert.match(installeur, /--lanceur --arriere-plan/);
+  assert.match(fs.readFileSync(path.join(RACINE, 'server', 'plateforme', 'index.js'), 'utf8'), /process\.execPath[\s\S]{0,200}--lanceur --arriere-plan/);
+});
+
+test('Lanceur : NeuroDrive démarre en arrière-plan et le lanceur rend la main aussitôt', async () => {
+  const { spawn } = require('child_process');
+  const port = await portLibre();
+  const debut = Date.now();
+  const lanceur = spawn(process.execPath, [path.join(RACINE, 'server', 'index.js'), '--lanceur', `--port=${port}`, '--stockage=memoire', '--simulation'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let sortie = '';
+  lanceur.stdout.on('data', (c) => { sortie += c; });
+  const code = await new Promise((r) => lanceur.on('exit', r));
+  assert.equal(code, 0);
+  assert.ok(Date.now() - debut < 5000, 'le lanceur se termine sans attendre le serveur');
+  const pid = Number((/processus (\d+)/.exec(sortie) || [])[1]);
+  assert.ok(pid > 0, `PID du serveur annoncé : ${sortie}`);
+  try {
+    let reponse = null;
+    for (let i = 0; i < 50 && !reponse; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      reponse = await fetch(`http://127.0.0.1:${port}/api/ping`).then((r) => r.json()).catch(() => null);
+    }
+    assert.equal(reponse && reponse.application, 'NeuroDrive', 'le serveur répond après la fin du lanceur');
+  } finally {
+    try { process.kill(pid); } catch { /* déjà arrêté */ }
+  }
+});

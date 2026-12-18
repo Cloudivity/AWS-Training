@@ -40,8 +40,14 @@
                                                        └───────────┘
 ```
 
-- **Démarrage.** `NeuroDrive.vbs` lance `runtime\node.exe server\index.js --ouvrir`, sans console.
-  Avec `--arriere-plan`, au démarrage de Windows, seule l'icône de notification apparaît.
+- **Démarrage.** Les raccourcis lancent `runtime\node.exe server\index.js --lanceur --ouvrir`, en
+  fenêtre réduite. Le mode lanceur relance le serveur détaché et sans console
+  (`detached`, `windowsHide`), puis se termine. Avec `--arriere-plan`, au démarrage de Windows,
+  seule l'icône de notification apparaît.
+  La version 1.0.0 passait par un script `NeuroDrive.vbs` exécuté par `wscript.exe`. Un antivirus
+  l'a bloqué : ce schéma est typique des logiciels malveillants. Les lancements évitent aussi
+  rundll32, PowerShell encodé (`-EncodedCommand`) et `-WindowStyle Hidden` ; un test de recette
+  le vérifie.
 - **Boucle (30 s).** Elle fait avancer les sessions Focus (fin de cycle, pause, attente). Elle
   évalue aussi les messages flottants, compte tenu de plusieurs éléments :
   - les horaires silencieux ;
@@ -114,5 +120,5 @@ Un singleton `parametres` porte en outre les réglages :
 - il joint les modules de production (SDK Claude), sans fichiers de types ni cartes de sources ;
 - il exclut `data/`, `captures/` et `dist/`.
 
-Les scripts `.bat`, `.vbs` et `.ps1` sont en CRLF, et les `.ps1` en UTF-8 avec BOM pour Windows
+Les scripts `.bat` et `.ps1` sont en CRLF, et les `.ps1` en UTF-8 avec BOM pour Windows
 PowerShell 5.1. Un test de recette le vérifie, et `.gitattributes` le garantit.

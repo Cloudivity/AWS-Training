@@ -4,8 +4,9 @@
  * NeuroDrive — assistant personnel de motivation et d'apprentissage (Windows 10).
  *
  *   node server/index.js [--port=3717] [--stockage=chiffre|clair|memoire] [--donnees=dossier]
- *                        [--ouvrir] [--arriere-plan] [--simulation] [--reinitialiser]
+ *                        [--ouvrir] [--arriere-plan] [--simulation] [--reinitialiser] [--lanceur]
  *
+ * --lanceur       : (raccourcis Windows) relance le serveur en arrière-plan sans console et rend la main ;
  * --ouvrir        : ouvre la fenêtre de l'application une fois le serveur prêt ;
  * --arriere-plan  : démarre sans fenêtre (icône dans la zone de notification uniquement) ;
  * --simulation    : intégrations Windows simulées (automatique hors Windows) ;
@@ -24,6 +25,18 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 
 const racine = path.join(__dirname, '..');
+
+// Mode lanceur (raccourcis Windows) : relance NeuroDrive en arrière-plan, sans console, puis rend la main.
+// Il remplace un script VBScript : les antivirus bloquent les scripts qui démarrent un programme.
+if (args.lanceur) {
+  const { spawn } = require('child_process');
+  const suite = process.argv.slice(2).filter((a) => a !== '--lanceur');
+  const enfant = spawn(process.execPath, [__filename, ...suite], { cwd: racine, detached: true, windowsHide: true, stdio: 'ignore' });
+  enfant.unref();
+  console.log(`NeuroDrive démarre en arrière-plan (processus ${enfant.pid}).`);
+  process.exit(0);
+}
+
 const stockage = String(args.stockage || process.env.NEURODRIVE_STOCKAGE || 'chiffre').toLowerCase();
 if (!['chiffre', 'clair', 'memoire'].includes(stockage)) {
   console.error(`Stockage inconnu « ${stockage} » : utilisez chiffre, clair ou memoire.`);

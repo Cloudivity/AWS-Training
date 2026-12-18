@@ -1,4 +1,4 @@
-NeuroDrive 1.0 - Installation sous Windows 10
+NeuroDrive 1.0.1 - Installation sous Windows 10
 =============================================
 
 NeuroDrive est un assistant personnel de motivation et d'apprentissage.
@@ -20,8 +20,9 @@ chiffrees, et les fonctions essentielles marchent sans connexion Internet.
 2. Utiliser
 -----------
   - Le raccourci NeuroDrive ouvre l'application dans une fenetre dediee
-    (Microsoft Edge en mode application, profil separe) ; aucune console
-    ne reste ouverte.
+    (Microsoft Edge en mode application, profil separe). Le raccourci
+    demarre directement runtime\node.exe : une console reduite apparait
+    une fraction de seconde dans la barre des taches, puis se ferme.
   - L'icone NeuroDrive de la zone de notification (a cote de l'horloge)
     donne acces a : Ouvrir, Commencer 5 minutes, Je n'arrive pas a commencer,
     Suspendre les messages 1 heure, Quitter.
@@ -76,3 +77,15 @@ chiffrees, et les fonctions essentielles marchent sans connexion Internet.
   - Parametres > Automatisation Windows > Diagnostic verifie le compagnon Windows,
     VLC, les bureaux virtuels et la dictee.
   - Port utilise : NeuroDrive ecoute uniquement sur 127.0.0.1:3717.
+  - Antivirus : NeuroDrive ne contient aucun code malveillant, mais les
+    antivirus surveillent les programmes qui en demarrent d'autres en
+    arriere-plan. La version 1.0.0 utilisait un script VBScript
+    (NeuroDrive.vbs), que certains antivirus bloquent : la version 1.0.1
+    ne l'utilise plus. Les raccourcis lancent directement le moteur
+    Node.js officiel (runtime\node.exe, signe numeriquement ; son
+    empreinte SHA-256 figure dans runtime\LISEZMOI.txt).
+    Si votre antivirus bloque encore NeuroDrive, ne le desactivez pas :
+    sur un poste professionnel, contactez le support informatique ;
+    sur un poste personnel, signalez un faux positif a l'editeur.
+    Si seul le compagnon PowerShell est bloque, NeuroDrive reste
+    utilisable : les messages s'affichent dans la fenetre de l'application.

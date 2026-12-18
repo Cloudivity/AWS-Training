@@ -14,7 +14,7 @@ fonctions essentielles marchent sans connexion.
 
 ## Installer sous Windows 10
 
-1. Construire le paquet (ou récupérer `NeuroDrive-installation-windows-v1.0.0.zip`) :
+1. Construire le paquet (ou récupérer `NeuroDrive-installation-windows-v1.0.1.zip`) :
    `npm run paquet:windows`. Le paquet contient l'application, le moteur Node.js officiel
    (`runtime/node.exe`, empreinte SHA-256 vérifiée) et le SDK Claude pour le coach IA facultatif.
 2. Sur le poste Windows, extraire l'archive, puis double-cliquer sur **Installer NeuroDrive.bat**.
@@ -49,6 +49,7 @@ Options du serveur :
 | `--arriere-plan` | Démarre sans fenêtre. |
 | `--simulation` | Simule les intégrations Windows. C'est automatique hors Windows. |
 | `--reinitialiser` | Met de côté les données actuelles et repart de l'exemple. |
+| `--lanceur` | Relance le serveur en arrière-plan, sans console, et rend la main. C'est le mode utilisé par les raccourcis Windows. |
 
 ## Correspondance avec la spécification
 
@@ -120,6 +121,7 @@ et assistant IA, avec consentement, NeuroDrive appelle Claude via le SDK officie
 
 | Intégration | Fonctionnement |
 |---|---|
+| Lancement | Les raccourcis démarrent directement `runtime\node.exe server\index.js --lanceur`, sans script VBScript, rundll32 ni PowerShell encodé : ce sont des schémas que les antivirus associent aux logiciels malveillants. Un test de recette vérifie qu'ils ne reviennent pas. |
 | Fenêtre | Edge en mode application (`--app`, profil séparé). Sinon, le navigateur par défaut. |
 | Compagnon (`windows/compagnon.ps1`) | Icône de notification, messages flottants sans vol du focus, bandeau de session, détection d'inactivité (réglable), observation de l'application au premier plan seulement avec consentement, bascule de bureau virtuel (Ctrl+Win+flèches, nom lu dans le registre). |
 | VLC | Lancé à la position enregistrée, avec une interface HTTP locale protégée par un mot de passe aléatoire. Seules les instances *en lecture* sont mises en pause (`pl_forcepause`) ; celles en pause ne sont jamais relancées. Une instance ouverte à la main est signalée, ou pilotée si son interface web est configurée. |

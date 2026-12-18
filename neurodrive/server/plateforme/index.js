@@ -72,7 +72,7 @@ class PlateformeWindows extends PlateformeBase {
     if (!fs.existsSync(script)) { this.etatCompagnon = 'indisponible'; this.detailCompagnon = 'compagnon.ps1 introuvable'; return; }
     this.etatCompagnon = 'demarrage';
     const icone = path.join(this.racine, 'neurodrive.ico');
-    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', script, '-Icone', icone], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-File', script, '-Icone', icone], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     this.compagnon = p;
     let tampon = '';
     let erreurs = '';
@@ -153,9 +153,8 @@ class PlateformeWindows extends PlateformeBase {
     if (!c) return { ok: false, detail: 'cible vide' };
     const estSchema = /^[a-z][a-z0-9+.-]+:/i.test(c) && !/^[a-z]:[\\/]/i.test(c);
     if (!estSchema && !fs.existsSync(c)) return { ok: false, detail: `introuvable : ${c}` };
-    const dossier = !estSchema && fs.statSync(c).isDirectory();
-    const p = dossier ? spawn('explorer.exe', [c], { detached: true, stdio: 'ignore', windowsHide: false })
-      : spawn('rundll32.exe', ['url.dll,FileProtocolHandler', c], { detached: true, stdio: 'ignore', windowsHide: true });
+    // explorer.exe ouvre dossiers, fichiers et adresses avec l'application associée (pas de rundll32).
+    const p = spawn('explorer.exe', [c], { detached: true, stdio: 'ignore' });
     p.on('error', () => {});
     p.unref();
     this.noter('ouvrir', { cible: c });
@@ -262,11 +261,11 @@ class PlateformeWindows extends PlateformeBase {
 
   async demarrageAuto(actif) {
     const q = (x) => String(x).replace(/'/g, "''");
-    const lanceur = path.join(this.racine, 'NeuroDrive.vbs');
+    const serveur = path.join(this.racine, 'server', 'index.js');
     const script = actif
-      ? `$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'NeuroDrive.lnk')); $s.TargetPath=(Join-Path $env:WINDIR 'System32\\wscript.exe'); $s.Arguments='"${q(lanceur)}" --arriere-plan'; $s.WorkingDirectory='${q(this.racine)}'; $s.IconLocation='${q(path.join(this.racine, 'neurodrive.ico'))}'; $s.Description='NeuroDrive en arriere-plan'; $s.Save()`
+      ? `$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'NeuroDrive.lnk')); $s.TargetPath='${q(process.execPath)}'; $s.Arguments='"${q(serveur)}" --lanceur --arriere-plan'; $s.WindowStyle=7; $s.WorkingDirectory='${q(this.racine)}'; $s.IconLocation='${q(path.join(this.racine, 'neurodrive.ico'))}'; $s.Description='NeuroDrive en arriere-plan'; $s.Save()`
       : "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Startup')) 'NeuroDrive.lnk') -ErrorAction SilentlyContinue";
-    const r = await executer('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]);
+    const r = await executer('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
     return r.ok ? { ok: true, detail: actif ? 'NeuroDrive démarrera en arrière-plan à l’ouverture de session.' : 'Démarrage automatique désactivé.' } : { ok: false, detail: (r.stderr || 'échec').trim() };
   }
 
