@@ -119,8 +119,8 @@ function reponsePourCause(app, cause, activite) {
     actions.push({ id: 'expliquer', libelle: 'Demander une explication courte', type: 'expliquer', service: services[0] || null });
     actions.push({ id: 'decouper', libelle: 'Découper le chapitre', type: 'decomposer' });
   } else if (c.reponse === 'laboratoire') {
-    const lab = catalogue.prochaineActivite(app, { type: 'lab' });
-    if (lab) actions.push({ id: 'lab', libelle: `Passer au laboratoire « ${lab.titre} »`, type: 'session', mode: 'approfondi', chapitreId: lab.chapitreId });
+    const lab = require('./labs').prochain(app) || catalogue.prochaineActivite(app, { type: 'lab' });
+    if (lab) actions.push({ id: 'lab', libelle: `Passer au laboratoire « ${lab.titre} »`, type: 'session', mode: 'approfondi', chapitreId: lab.chapitreId || undefined, labId: lab.labId || undefined });
     actions.push({ id: 'quiz', libelle: 'Faire un quiz rapide à la place', type: 'vue', vue: '/revisions' });
   } else if (c.reponse === 'selectionUnique') {
     actions.push({ id: 'unique', libelle: activite ? `Faire uniquement : « ${activite.titre} »` : 'Faire la prochaine activité', type: 'session', mode: 'leger' });

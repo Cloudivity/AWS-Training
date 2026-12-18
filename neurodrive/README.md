@@ -14,7 +14,7 @@ fonctions essentielles marchent sans connexion.
 
 ## Installer sous Windows 10
 
-1. Construire le paquet (ou récupérer `NeuroDrive-installation-windows-v1.0.2.zip`) :
+1. Construire le paquet (ou récupérer `NeuroDrive-installation-windows-v1.1.0.zip`) :
    `npm run paquet:windows`. Le paquet contient l'application, le moteur Node.js officiel
    (`runtime/node.exe`, empreinte SHA-256 vérifiée) et le SDK Claude pour le coach IA facultatif.
 2. Sur le poste Windows, extraire l'archive, puis double-cliquer sur **Installer NeuroDrive.bat**.
@@ -57,6 +57,7 @@ Options du serveur :
 |---|---|
 | SF01 Objectifs (vision → certification → compétence → semaine) | Objectifs · `server/domain/objectifs.js` |
 | SF02 Formations, chapitres, redondances, parcours principal, point de reprise | Formations · `catalogue.js` |
+| Labs : laboratoires pratiques (lien, plateforme, durée, services, environnement, nettoyage), lancés en session Focus | Labs · `labs.js` |
 | SF03 Disponibilité mentale (facultative, « Passer ») | Accueil · `disponibilite.js` |
 | SF04 « Je n'arrive pas à commencer » (bouton permanent, une micro-action à la fois) | En-tête · `activation.js` |
 | SF05 Planification sans dette (semaine type 4 h 30, alléger, pause choisie) | Planning · `planning.js` |
@@ -140,5 +141,6 @@ s'exécutent.
 | ![Planning](captures/6-planning-sans-dette.png) | ![Cartographie](captures/7-cartographie-cloud.png) |
 | ![Journal vocal](captures/8-journal-vocal.png) | ![Révisions](captures/9-revisions-espacees.png) |
 | ![Coach et IA](captures/10-parametres-coach-ia.png) | ![Message flottant](captures/11-message-flottant.png) |
+| ![Labs](captures/12-labs.png) | ![Fiche d'un lab](captures/13-fiche-lab.png) |
 
 Architecture détaillée : [docs/architecture.md](docs/architecture.md).

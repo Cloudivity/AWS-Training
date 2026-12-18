@@ -5,7 +5,7 @@
  */
 const { err, assert, clone } = require('../core/util');
 
-const COLLECTIONS = ['objectifs', 'formations', 'sessions', 'checkins', 'activations', 'points', 'services', 'cartes', 'fiches', 'journal', 'rappels', 'messages'];
+const COLLECTIONS = ['objectifs', 'formations', 'labs', 'sessions', 'checkins', 'activations', 'points', 'services', 'cartes', 'fiches', 'journal', 'rappels', 'messages'];
 
 /** Export complet ; la clé de l'assistant IA n'est jamais exportée. */
 function exporter(app, version) {

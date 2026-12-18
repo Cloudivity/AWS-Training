@@ -5,6 +5,7 @@
 const { err, assert } = require('../core/util');
 const objectifs = require('../domain/objectifs');
 const catalogue = require('../domain/catalogue');
+const labs = require('../domain/labs');
 const planning = require('../domain/planning');
 const focus = require('../domain/focus');
 const disponibilite = require('../domain/disponibilite');
@@ -91,7 +92,7 @@ function enregistrer(r, ctx) {
   r.post('/api/sessions/active/point-arret', ({ body }) => focus.enregistrerPointArret(app, body));
   r.post('/api/sessions/active/terminer', async ({ body }) => {
     const res = await focus.terminer(app, body);
-    const ia = await coach.messageIA(app, 'finSession', { minutes: Math.max(1, Math.round(res.session.minutesEffectives)), chapitreTermine: !!body.chapitreTermine });
+    const ia = await coach.messageIA(app, 'finSession', { minutes: Math.max(1, Math.round(res.session.minutesEffectives)), chapitreTermine: !!body.chapitreTermine, labTermine: !!(body.chapitreTermine && res.session.labId) });
     return { ...res, message: ia };
   });
 
@@ -133,6 +134,21 @@ function enregistrer(r, ctx) {
     const f = catalogue.getFormation(app, params.id);
     assert(f.url, err.badRequest('Aucune adresse enregistrée pour cette formation.'));
     return plateforme.ouvrir(f.url);
+  });
+
+  /* ------------------------------------------------------------------ Labs */
+  r.get('/api/labs', () => labs.lister(app));
+  r.post('/api/labs', ({ body }) => labs.creer(app, body));
+  r.get('/api/labs/referentiel', () => labs.referentiel());
+  r.get('/api/labs/:id', ({ params }) => labs.detail(app, params.id));
+  r.put('/api/labs/:id', ({ params, body }) => labs.modifier(app, params.id, body));
+  r.delete('/api/labs/:id', ({ params }) => { labs.supprimer(app, params.id); return { ok: true }; });
+  r.post('/api/labs/:id/statut', ({ params, body }) => labs.changerStatut(app, params.id, body.statut));
+  r.post('/api/labs/:id/reprise', ({ params, body }) => labs.enregistrerReprise(app, params.id, body));
+  r.post('/api/labs/:id/ouvrir', async ({ params }) => {
+    const l = labs.getLab(app, params.id);
+    assert(l.url, err.badRequest('Aucun lien enregistré pour ce lab.'));
+    return plateforme.ouvrir(l.url);
   });
 
   /* ------------------------------------------------------ SF05 planning */
@@ -204,7 +220,8 @@ function enregistrer(r, ctx) {
   /* ------------------------------------------- SF18 automatisation */
   r.get('/api/automatisation/diagnostic', () => automatisation.diagnostic(app));
   r.post('/api/automatisation/preparer', ({ body }) => {
-    const a = body.chapitreId ? (() => { const t = catalogue.trouverChapitre(app, body.chapitreId); assert(t, err.notFound('Chapitre introuvable.')); return catalogue.decrire(t.formation, t.chapitre); })() : catalogue.prochaineActivite(app);
+    const a = body.labId ? labs.decrire(labs.getLab(app, body.labId))
+      : body.chapitreId ? (() => { const t = catalogue.trouverChapitre(app, body.chapitreId); assert(t, err.notFound('Chapitre introuvable.')); return catalogue.decrire(t.formation, t.chapitre); })() : catalogue.prochaineActivite(app);
     return automatisation.preparerSession(app, a);
   });
   r.post('/api/automatisation/pauser-videos', () => automatisation.pauserAutresVideos(app));

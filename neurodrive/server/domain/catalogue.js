@@ -81,13 +81,13 @@ function normaliserBureau(b) {
  * Lien (URL) de la formation : vide, ou adresse web http(s). « udemy.com/course/x » devient
  * « https://udemy.com/course/x ».
  */
-function normaliserUrl(brute) {
+function normaliserUrl(brute, quoi = 'de la formation', exemple = 'https://www.udemy.com/course/…') {
   let u = String(brute || '').trim();
   if (!u) return '';
   if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]\S*)?$/i.test(u)) u = `https://${u}`;
   let ok = false;
   try { const p = new URL(u); ok = (p.protocol === 'https:' || p.protocol === 'http:') && !!p.hostname && !/\s/.test(u); } catch { ok = false; }
-  assert(ok, err.badRequest('Lien de la formation invalide : saisissez une adresse web, par exemple https://www.udemy.com/course/…'));
+  assert(ok, err.badRequest(`Lien ${quoi} invalide : saisissez une adresse web, par exemple ${exemple}`));
   return u;
 }
 
@@ -132,6 +132,7 @@ function supprimerFormation(app, id) {
   getFormation(app, id);
   app.store.remove('formations', id);
   for (const o of app.store.all('objectifs')) if ((o.formationIds || []).includes(id)) o.formationIds = o.formationIds.filter((x) => x !== id);
+  for (const l of app.store.all('labs')) if (l.formationId === id) l.formationId = null;
   app.store.changed();
 }
 
@@ -363,4 +364,5 @@ module.exports = {
   STATUTS, formations, getFormation, trouverChapitre, statsFormation, lister, detail, creerFormation, modifierFormation, supprimerFormation,
   ajouterChapitre, modifierChapitre, supprimerChapitre, deplacerChapitre, changerStatut, enregistrerReprise,
   parcours, prochaineActivite, suiteParcours, redondances, proposerParcours, appliquerParcours, decrire, resume,
+  normaliserUrl, normaliserBureau, nettoyerRessources,
 };

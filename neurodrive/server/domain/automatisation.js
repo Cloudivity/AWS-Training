@@ -61,19 +61,27 @@ async function reprendreVideo(app, activite) {
       ? etape('video', 'Reprendre la vidéo', 'ok', `${r.detail}${reprise}`)
       : etape('video', 'Reprendre la vidéo', 'manuel', r.detail, `Ouvrez la vidéo « ${activite.titre} »${reprise}.`);
   }
+  const libelle = activite.labId ? 'Ouvrir le lab' : 'Ouvrir le cours';
   if (activite.lien) {
     const r = await pf.ouvrir(activite.lien);
     return r.ok
-      ? etape('video', 'Ouvrir le cours', 'ok', `${activite.lien}`, pos ? `Reprenez la lecture${reprise}.` : '')
-      : etape('video', 'Ouvrir le cours', 'manuel', r.detail, `Ouvrez ${activite.lien}${reprise}.`);
+      ? etape('video', libelle, 'ok', `${activite.lien}`, pos ? `Reprenez la lecture${reprise}.` : '')
+      : etape('video', libelle, 'manuel', r.detail, `Ouvrez ${activite.lien}${reprise}.`);
   }
+  if (activite.labId) return etape('video', libelle, 'ignore', 'aucun lien renseigné pour ce lab', `Ouvrez l’énoncé du lab « ${activite.titre} ».`);
   return etape('video', 'Reprendre la vidéo', 'ignore', 'aucune vidéo ni lien renseigné pour ce chapitre', `Retrouvez « ${activite.titre} »${reprise}.`);
 }
 
-/** Déroule toutes les étapes d'ouverture d'une session pour une activité du catalogue. */
+/** Source des réglages d'ouverture (bureau virtuel, ressources, OneNote) : le lab, sinon la formation. */
+function source(app, activite) {
+  if (activite.labId) return app.store.get('labs', activite.labId);
+  return activite.formationId ? app.store.get('formations', activite.formationId) : null;
+}
+
+/** Déroule toutes les étapes d'ouverture d'une session pour une activité du catalogue ou un lab. */
 async function preparerSession(app, activite) {
   const a = app.params().automatisation || {};
-  const f = activite.formationId ? app.store.get('formations', activite.formationId) : null;
+  const f = source(app, activite);
   const pf = app.plateforme;
   const etapes = [];
   const manuel = !!a.modeManuel;
@@ -83,7 +91,7 @@ async function preparerSession(app, activite) {
     if (f && f.bureauVirtuel) etapes.push(etape('bureau', 'Bureau virtuel', 'manuel', '', `Passez sur le bureau ${f.bureauVirtuel.nom ? `« ${f.bureauVirtuel.nom} »` : `n° ${f.bureauVirtuel.numero}`} (Ctrl + Windows + flèches).`));
     if (a.pauseAutresVlc) etapes.push(etape('vlc', 'Autres vidéos', 'manuel', '', 'Mettez en pause les autres vidéos en cours (sans relancer celles déjà en pause).'));
     for (const r of (f && f.ressources) || []) if (r.auto) etapes.push(etape('ressource', r.libelle, 'manuel', r.cible, `Ouvrez ${r.libelle}.`));
-    etapes.push(etape('video', 'Vidéo', 'manuel', activite.lien || activite.fichierVideo || '', `Lancez « ${activite.titre} »${reprise}.`));
+    etapes.push(etape('video', activite.labId ? 'Lab' : 'Vidéo', 'manuel', activite.lien || activite.fichierVideo || '', activite.labId ? `Ouvrez le lab « ${activite.titre} ».` : `Lancez « ${activite.titre} »${reprise}.`));
     if ((f && f.onenote) || a.onenoteDefaut) etapes.push(etape('onenote', 'OneNote', 'manuel', (f && f.onenote) || a.onenoteDefaut, 'Ouvrez votre carnet OneNote.'));
     etapes.push(etape('objectif', 'Objectif et chronomètre', 'ok', 'affichés dans NeuroDrive'));
     return { mode: 'manuel', etapes };
@@ -136,7 +144,7 @@ async function lirePositionVideo(app, chapitreId) {
 
 /** Ouvre la plateforme du formateur (micro-action SF04). */
 async function ouvrirPlateforme(app, activite) {
-  const f = activite.formationId ? app.store.get('formations', activite.formationId) : null;
+  const f = source(app, activite);
   const cible = (f && (f.url || ((f.ressources || [])[0] || {}).cible)) || activite.lien;
   if (!cible) return etape('plateforme', 'Plateforme', 'manuel', 'aucune adresse renseignée', `Ouvrez ${activite.plateforme || activite.formation}.`);
   const r = await app.plateforme.ouvrir(cible);
@@ -160,7 +168,7 @@ async function diagnostic(app) {
     { integration: 'VLC', ok: !!vlcChemin, detail: vlcChemin || (pf.nom === 'windows' ? 'non trouvé : indiquez le chemin de vlc.exe' : 'Windows uniquement') },
     { integration: 'Instances VLC pilotées par NeuroDrive', ok: true, detail: `${pf.vlc.liste().length} instance(s)` },
     { integration: 'Bureaux virtuels', ok: pf.nom === 'windows', detail: a.bureau && a.bureau.methode === 'commande' ? 'commande personnalisée' : 'raccourcis Ctrl + Windows + flèches' },
-    { integration: 'OneNote', ok: !!a.onenoteDefaut || app.store.all('formations').some((f) => f.onenote), detail: a.onenoteDefaut ? 'lien par défaut renseigné' : 'aucun lien OneNote renseigné' },
+    { integration: 'OneNote', ok: !!a.onenoteDefaut || [...app.store.all('formations'), ...app.store.all('labs')].some((f) => f.onenote), detail: a.onenoteDefaut ? 'lien par défaut renseigné' : 'aucun lien OneNote renseigné' },
     { integration: 'Mode manuel', ok: true, detail: a.modeManuel ? 'activé : aucune action automatique' : 'désactivé' },
   ];
   if (a.vlcChemin && !fs.existsSync(a.vlcChemin) && pf.nom === 'windows') lignes[1].detail = `chemin indiqué introuvable : ${a.vlcChemin}`;

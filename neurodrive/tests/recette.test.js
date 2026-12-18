@@ -222,12 +222,12 @@ test('Automatisation : le mode manuel n’ouvre rien et liste les étapes', asyn
   const t = await lancer();
   try {
     await t.ok('PUT', '/api/parametres/automatisation', { modeManuel: true });
-    const avant = t.inst.plateforme.journal ? t.inst.plateforme.journal.length : 0;
+    const avant = t.inst.plateforme.actions.length;
     const prep = await t.ok('POST', '/api/automatisation/preparer', {});
     assert.equal(prep.mode, 'manuel');
     assert.ok(prep.etapes.length >= 2);
     assert.ok(prep.etapes.every((e) => e.statut === 'manuel' || e.statut === 'ok' || e.statut === 'ignore'));
-    const ouvertures = (t.inst.plateforme.journal || []).slice(avant).filter((e) => e.type === 'ouvrir' || e.type === 'vlc' || e.type === 'bureau');
+    const ouvertures = t.inst.plateforme.actions.slice(avant).filter((e) => e.type === 'ouvrir' || e.type === 'vlc' || e.type === 'bureau');
     assert.equal(ouvertures.length, 0, 'aucune ouverture en mode manuel');
   } finally { await t.fermer(); }
 });
@@ -623,7 +623,7 @@ test('Coach : aucun vocabulaire médical ou diagnostique, quel que soit le mode'
       t.app.params().coach.mode = mode;
       for (const ctx of ['accueil', 'demarrage', 'blocage', 'finSession', 'reprise', 'flottantSession', 'flottantInactivite', 'flottantDistraction', 'pause']) {
         for (let jours = 0; jours < 3; jours++) {
-          const m = coach.message(t.app, ctx, { jours: jours + 1, minutes: 12, chapitreTermine: jours === 1 });
+          const m = coach.message(t.app, ctx, { jours: jours + 1, minutes: 12, chapitreTermine: jours >= 1, labTermine: jours === 2 });
           assert.doesNotMatch(m.texte, coach.INTERDITS, `${mode}/${ctx}`);
           assert.doesNotMatch(m.texte, /\{[a-z_]+\}/, `${mode}/${ctx} : variable non remplacée`);
         }
@@ -777,5 +777,123 @@ test('Formations : lien (URL) de la formation, complété en https:// et vérifi
     // Les autres champs restent modifiables sans toucher au lien.
     await t.ok('PUT', `/api/formations/${f.id}`, { url: 'https://www.udemy.com/course/x/' });
     assert.equal((await t.ok('PUT', `/api/formations/${f.id}`, { formateur: 'Stéphane Maarek' })).url, 'https://www.udemy.com/course/x/');
+  } finally { await t.fermer(); }
+});
+
+/* =========================================================================================
+ * Labs : section dédiée, au même niveau que les formations.
+ * ========================================================================================= */
+test('Labs : ajout avec lien et informations, modification, refus des saisies invalides', async () => {
+  const t = await lancer({ donnees: 'vierge' });
+  try {
+    const l = await t.ok('POST', '/api/labs', {
+      titre: 'Lab VPC peering', url: 'catalog.workshops.aws/vpc-peering', plateforme: 'AWS Workshop Studio', formateur: 'AWS',
+      certification: 'SAP-C02', dureeMin: 75, niveau: 'avance', environnement: 'compte', cout: 'Quelques centimes',
+      services: 'Amazon VPC, transit gateway, route 53, service-inconnu', nettoyage: 'Supprimer les VPC et le Transit Gateway.',
+      bureauVirtuel: { numero: 3, nom: 'AWS – Labs' }, onenote: 'onenote:https://exemple/labs', notes: 'Prévoir 2 h.',
+      ressources: [{ libelle: 'Console AWS', cible: 'https://console.aws.amazon.com/', type: 'lien' }],
+    });
+    assert.equal(l.url, 'https://catalog.workshops.aws/vpc-peering', 'adresse sans https:// complétée');
+    assert.deepEqual(l.services, ['vpc', 'transit-gateway', 'route53', 'service-inconnu'], 'services rattachés à la cartographie par nom ou alias');
+    assert.equal(l.statut, 'a_faire');
+    assert.equal(l.bureauVirtuel.numero, 3);
+    assert.equal(l.ressources.length, 1);
+
+    const liste = await t.ok('GET', '/api/labs');
+    assert.equal(liste.labs.length, 1);
+    assert.equal(liste.labs[0].niveauLibelle, 'Avancé');
+    assert.match(liste.labs[0].environnementLibelle, /Mon compte AWS/);
+    assert.equal(liste.statistiques.total, 1);
+
+    const m = await t.ok('PUT', `/api/labs/${l.id}`, { dureeMin: 90, url: 'https://catalog.workshops.aws/autre' });
+    assert.equal(m.dureeMin, 90);
+    assert.equal(m.url, 'https://catalog.workshops.aws/autre');
+    assert.equal(m.titre, 'Lab VPC peering', 'les autres champs restent inchangés');
+
+    for (const [corps, motif] of [[{ url: 'pas une adresse' }, /Lien du lab invalide/], [{ titre: '' }, /titre du lab/], [{ niveau: 'expert' }, /Niveau/], [{ environnement: 'mars' }, /Environnement/]]) {
+      const r = await t.appel('PUT', `/api/labs/${l.id}`, corps);
+      assert.equal(r.statut, 400, JSON.stringify(corps));
+      assert.match(r.json.erreur, motif);
+    }
+    assert.equal((await t.appel('POST', '/api/labs', { url: 'https://x.com' })).statut, 400, 'titre obligatoire');
+    assert.equal((await t.ok('GET', `/api/labs/${l.id}`)).url, 'https://catalog.workshops.aws/autre', 'une saisie refusée ne modifie rien');
+
+    const ouvrir = await t.ok('POST', `/api/labs/${l.id}/ouvrir`);
+    assert.ok(ouvrir.ok);
+    assert.ok(t.inst.plateforme.actions.some((a) => a.type === 'ouvrir' && a.cible === 'https://catalog.workshops.aws/autre'), 'le lien du lab est ouvert');
+
+    await t.ok('DELETE', `/api/labs/${l.id}`);
+    assert.equal((await t.appel('GET', `/api/labs/${l.id}`)).statut, 404);
+  } finally { await t.fermer(); }
+});
+
+test('Labs : session Focus sur un lab, ouverture automatique, lab terminé → points, cartographie, progrès, rappel de nettoyage', async () => {
+  const t = await lancer({ donnees: 'vierge' });
+  try {
+    await t.ok('PUT', '/api/parametres/points', { actifs: true });
+    const l = await t.ok('POST', '/api/labs', {
+      titre: 'Lab EFS multi-AZ', url: 'https://console.aws.amazon.com/efs/', plateforme: 'Console AWS', dureeMin: 40,
+      environnement: 'compte', services: ['efs', 'ec2'], nettoyage: 'Supprimer le système de fichiers EFS et les instances.',
+      ressources: [{ libelle: 'Documentation EFS', cible: 'https://docs.aws.amazon.com/efs/', type: 'lien' }],
+    });
+    const avant = t.inst.plateforme.actions.length;
+    const { session } = await t.ok('POST', '/api/sessions', { mode: 'laboratoire', labId: l.id, origine: 'accueil' });
+    assert.equal(session.labId, l.id);
+    assert.equal(session.activite.type, 'lab');
+    assert.match(session.objectif, /Lab EFS multi-AZ/);
+    const ouverts = t.inst.plateforme.actions.slice(avant).filter((a) => a.type === 'ouvrir').map((a) => a.cible);
+    assert.ok(ouverts.includes('https://console.aws.amazon.com/efs/'), 'lien du lab ouvert au démarrage');
+    assert.ok(ouverts.includes('https://docs.aws.amazon.com/efs/'), 'ressources du lab ouvertes au démarrage');
+    assert.ok(session.automatisation.etapes.some((e) => e.libelle === 'Ouvrir le lab' && e.statut === 'ok'));
+    assert.equal((await t.ok('GET', `/api/labs/${l.id}`)).statut, 'en_cours', 'le lab passe « en cours »');
+
+    await t.ok('POST', '/api/sessions/active/point-arret', { note: 'Système de fichiers créé, reste le montage.' });
+    assert.equal((await t.ok('GET', `/api/labs/${l.id}`)).reprise.note, 'Système de fichiers créé, reste le montage.');
+
+    const fin = await t.ok('POST', '/api/sessions/active/terminer', { chapitreTermine: true });
+    assert.match(fin.nettoyage, /supprimer les ressources/i);
+    assert.match(fin.message.texte, /^Lab/, 'message du coach propre à un lab');
+    const d = await t.ok('GET', `/api/labs/${l.id}`);
+    assert.equal(d.statut, 'termine');
+    assert.ok(d.termineLe);
+    assert.equal(d.sessions.length, 1, 'la session apparaît dans l’historique du lab');
+
+    assert.ok(t.app.store.all('points').some((p) => p.cle === `lab:${l.id}` && p.action === 'laboratoire'), 'points « laboratoire » attribués');
+    const nbPoints = t.app.store.all('points').length;
+    await t.ok('POST', `/api/labs/${l.id}/statut`, { statut: 'en_cours' });
+    await t.ok('POST', `/api/labs/${l.id}/statut`, { statut: 'termine' });
+    assert.equal(t.app.store.all('points').length, nbPoints, 'pas de double comptage');
+    assert.equal(t.app.store.all('rappels').filter((r) => /EFS multi-AZ/.test(r.texte)).length, 1, 'un seul rappel de vérification du nettoyage');
+
+    const efs = t.app.store.get('services', 'efs');
+    assert.equal(efs.dimensions.laboratoires.niveau, 3, 'dimension « Laboratoires » démontrée');
+    const prog = await t.ok('GET', '/api/progression');
+    assert.equal(prog.competences.labs, 1, 'le lab compte dans les compétences');
+
+    const exp = await t.ok('GET', '/api/donnees/export');
+    assert.equal(exp.resume.labs, 1, 'les labs font partie de l’export');
+  } finally { await t.fermer(); }
+});
+
+test('Labs : données d’exemple, planning des jours « laboratoire », suppression d’une formation liée', async () => {
+  const t = await lancer();
+  try {
+    const { labs, desFormations } = await t.ok('GET', '/api/labs');
+    assert.ok(labs.length >= 5, 'labs d’exemple présents');
+    assert.ok(labs.every((l) => l.url), 'chaque lab d’exemple a un lien');
+    assert.ok(desFormations.some((x) => /DEMO/.test(x.titre)), 'les labs inclus dans les formations sont aussi listés');
+    assert.ok(!t.app.store.all('formations').some((f) => /Laboratoires personnels/.test(f.titre)), 'les labs personnels ne sont plus une formation');
+
+    const modele = [0, 1, 2, 3, 4, 5, 6].map((jour) => ({ jour, repos: false, type: 'laboratoire', dureeMin: 60, heure: '19:00' }));
+    await t.ok('PUT', '/api/planning/modele', { modele });
+    const sem = await t.ok('GET', `/api/planning?date=${t.app.aujourdhui()}`);
+    const jour = sem.jours.find((j) => j.contenu.length);
+    assert.ok(jour && jour.contenu[0].labId, 'un jour « laboratoire » propose un lab de la section Labs');
+
+    const f = await t.ok('POST', '/api/formations', { titre: 'Formation liée' });
+    const l = await t.ok('POST', '/api/labs', { titre: 'Lab lié', formationId: f.id });
+    assert.equal(l.formationId, f.id);
+    await t.ok('DELETE', `/api/formations/${f.id}`);
+    assert.equal((await t.ok('GET', `/api/labs/${l.id}`)).formationId, null, 'le lab reste, sans lien vers la formation supprimée');
   } finally { await t.fermer(); }
 });

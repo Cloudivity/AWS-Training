@@ -10,6 +10,7 @@
 const { err, assert, isoDate, diffDays, parsePosition, fmtPosition, id: nouvelId } = require('../core/util');
 const { MODES_FOCUS, TYPES_CHAPITRE } = require('./referentiel');
 const catalogue = require('./catalogue');
+const labs = require('./labs');
 const points = require('./points');
 const objectifs = require('./objectifs');
 
@@ -83,6 +84,7 @@ function vue(app, s) {
     objectif: s.objectif,
     sens: s.sens || null,
     activite: s.activite,
+    labId: s.labId || null,
     origine: s.origine,
     sansEvaluation: !!s.sansEvaluation,
     pointArret: s.pointArret || null,
@@ -110,7 +112,7 @@ function formatDe(activite) {
 }
 
 /**
- * Démarre une session. `opts` : mode, formationId, chapitreId, origine (accueil, blocage, flottant,
+ * Démarre une session. `opts` : mode, formationId, chapitreId, labId, origine (accueil, blocage, flottant,
  * planning, vocal, revision), checkinId, activationId, travailMin (premier cycle), sansEvaluation, automatiser.
  */
 async function demarrer(app, opts = {}) {
@@ -120,6 +122,7 @@ async function demarrer(app, opts = {}) {
   const config = configMode(app, mode);
   let activite = null;
   if (opts.revision) activite = { type: 'revision', titre: opts.revision, formation: 'Révisions', formationId: null, chapitreId: null, dureeMin: config.travail };
+  else if (opts.labId) activite = labs.decrire(labs.getLab(app, opts.labId));
   else if (opts.chapitreId) {
     const t = catalogue.trouverChapitre(app, opts.chapitreId);
     assert(t, err.notFound('Chapitre introuvable.'));
@@ -147,6 +150,7 @@ async function demarrer(app, opts = {}) {
     messageId: opts.messageId || null,
     formationId: activite ? activite.formationId : null,
     chapitreId: activite ? activite.chapitreId : null,
+    labId: activite && activite.labId ? activite.labId : null,
     activite,
     format: opts.revision ? 'revision' : formatDe(activite),
     objectif: activite ? `${activite.titre}${activite.formation && activite.formation !== 'Révisions' ? ' — ' + activite.formation : ''}` : (opts.objectif || 'Session libre'),
@@ -170,6 +174,10 @@ async function demarrer(app, opts = {}) {
     const c = f && f.chapitres.find((x) => x.id === activite.chapitreId);
     if (c && c.statut === 'a_faire') catalogue.changerStatut(app, f.id, c.id, 'en_cours');
   }
+  if (activite && activite.labId) {
+    const l = app.store.get('labs', activite.labId);
+    if (l && l.statut === 'a_faire') labs.changerStatut(app, l.id, 'en_cours');
+  }
   if (opts.activationId) {
     const a = app.store.get('activations', opts.activationId);
     if (a) Object.assign(a, { issue: 'demarre', fin: now.toISOString(), sessionId: s.id });
@@ -178,7 +186,7 @@ async function demarrer(app, opts = {}) {
     const m = app.store.get('messages', opts.messageId);
     if (m) m.sessionId = s.id;
   }
-  if (opts.automatiser !== false && activite && activite.formationId) {
+  if (opts.automatiser !== false && activite && (activite.formationId || activite.labId)) {
     try {
       s.automatisation = await require('./automatisation').preparerSession(app, activite);
     } catch (e) {
@@ -245,6 +253,7 @@ function enregistrerPointArret(app, { positionSec, note }) {
   const pos = parsePosition(positionSec);
   s.pointArret = { positionSec: pos, position: pos !== null ? fmtPosition(pos) : null, note: note || '' };
   if (s.formationId && s.chapitreId) catalogue.enregistrerReprise(app, s.formationId, s.chapitreId, { positionSec: pos, note });
+  if (s.labId && note && app.store.get('labs', s.labId)) labs.enregistrerReprise(app, s.labId, { note });
   app.store.changed();
   return vue(app, s);
 }
@@ -271,13 +280,21 @@ async function terminer(app, d = {}, { auto = false } = {}) {
     if (d.chapitreTermine) catalogue.changerStatut(app, s.formationId, s.chapitreId, 'termine', { score: d.score });
     else if (positionSec !== null || d.note) catalogue.enregistrerReprise(app, s.formationId, s.chapitreId, { positionSec, note: d.note });
   }
+  let labTermine = null;
+  if (s.labId && app.store.get('labs', s.labId)) {
+    if (d.chapitreTermine) labTermine = labs.changerStatut(app, s.labId, 'termine');
+    else if (d.note) labs.enregistrerReprise(app, s.labId, { note: d.note });
+  }
   if (positionSec !== null || d.note) s.pointArret = { positionSec, position: positionSec !== null ? fmtPosition(positionSec) : null, note: d.note || '' };
   if (d.ressenti) s.ressenti = String(d.ressenti);
   app.store.changed();
   bandeau(app, s);
   const coach = require('./coach');
-  const message = coach.message(app, 'finSession', { minutes: Math.max(1, Math.round(s.minutesEffectives)), chapitreTermine: !!d.chapitreTermine });
-  return { session: vue(app, s), message, prochaine: catalogue.prochaineActivite(app) };
+  const message = coach.message(app, 'finSession', { minutes: Math.max(1, Math.round(s.minutesEffectives)), chapitreTermine: !!d.chapitreTermine, labTermine: !!labTermine });
+  const nettoyage = labTermine && labTermine.environnement === 'compte'
+    ? `Pensez à supprimer les ressources AWS créées pendant le lab${labTermine.nettoyage ? ` : ${labTermine.nettoyage.trim().replace(/[.\s]*$/, '')}.` : '.'} Un rappel de vérification est programmé dans 2 heures.`
+    : null;
+  return { session: vue(app, s), message, nettoyage, prochaine: catalogue.prochaineActivite(app) };
 }
 
 /** Appelé régulièrement : transitions de phase, fermeture d'une session abandonnée à l'écran. */

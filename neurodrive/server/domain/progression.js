@@ -43,12 +43,13 @@ function synthese(app) {
   const minutesParcours = parcours.reduce((t, c) => t + (c.dureeMin || 0), 0);
   const minutesParcoursFaites = parcours.filter((c) => c.statut === 'termine').reduce((t, c) => t + (c.dureeMin || 0), 0);
 
-  const servicesEtudies = new Set(chapitres.filter((c) => c.statut === 'termine').flatMap((c) => c.services || []));
+  const labsFaits = app.store.all('labs').filter((l) => l.statut === 'termine');
+  const servicesEtudies = new Set([...chapitres.filter((c) => c.statut === 'termine'), ...labsFaits].flatMap((c) => c.services || []));
   for (const s of app.store.all('services')) if (Object.values(s.dimensions || {}).some((d) => d.niveau >= 1)) servicesEtudies.add(s.id);
 
   const carto = cartographie.vue(app);
   const competences = {
-    labs: chapitres.filter((c) => c.type === 'lab' && c.statut === 'termine').length,
+    labs: chapitres.filter((c) => c.type === 'lab' && c.statut === 'termine').length + labsFaits.length,
     quiz: chapitres.filter((c) => c.type === 'quiz' && c.statut === 'termine').length,
     examens: chapitres.filter((c) => c.type === 'examen' && c.statut === 'termine').map((c) => ({ titre: c.titre, score: c.score ?? null, date: c.termineLe })),
     servicesMaitrises: app.store.all('services').filter((s) => s.maitriseLe).map((s) => s.nom),

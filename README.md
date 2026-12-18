@@ -19,7 +19,7 @@ npm test         # scénarios de recette A1 à A8
 
 ## NeuroDrive — assistant de motivation et d'apprentissage (Windows 10)
 
-Version locale pour Windows 10 de l'application décrite dans la spécification fonctionnelle *NeuroDrive V1.0* : objectifs, formations et point de reprise, sessions Pomodoro, « Je n'arrive pas à commencer », planning sans dette, messages flottants Windows, cartographie Cloud, répétition espacée, journal vocal, automatisation (bureaux virtuels, VLC, OneNote). Données chiffrées sur le poste, fonctionnement hors ligne, coach IA (Claude) facultatif.
+Version locale pour Windows 10 de l'application décrite dans la spécification fonctionnelle *NeuroDrive V1.0* : objectifs, formations et point de reprise, labs pratiques, sessions Pomodoro, « Je n'arrive pas à commencer », planning sans dette, messages flottants Windows, cartographie Cloud, répétition espacée, journal vocal, automatisation (bureaux virtuels, VLC, OneNote). Données chiffrées sur le poste, fonctionnement hors ligne, coach IA (Claude) facultatif.
 Le code, la documentation et les tests se trouvent dans [`neurodrive/`](neurodrive/README.md).
 
 ```bash

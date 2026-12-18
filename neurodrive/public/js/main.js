@@ -7,6 +7,7 @@ import { VueAccueil } from './views/accueil.js';
 import { VueFocus } from './views/focus.js';
 import { VueBloque } from './views/bloque.js';
 import { VueFormations, VueFormation } from './views/formations.js';
+import { VueLabs, VueLab } from './views/labs.js';
 import { VueProgres } from './views/progres.js';
 import { VueJournal } from './views/journal.js';
 import { VueObjectifs } from './views/objectifs.js';
@@ -21,6 +22,8 @@ const ROUTES = [
   { motif: /^\/bloque$/, vue: VueBloque, titre: 'Je n’arrive pas à commencer' },
   { motif: /^\/formations$/, vue: VueFormations, titre: 'Formations' },
   { motif: /^\/formations\/([\w-]+)$/, vue: VueFormation, titre: 'Formation', props: (m) => ({ id: m[1] }) },
+  { motif: /^\/labs$/, vue: VueLabs, titre: 'Labs' },
+  { motif: /^\/labs\/([\w-]+)$/, vue: VueLab, titre: 'Lab', props: (m) => ({ id: m[1] }) },
   { motif: /^\/progres$/, vue: VueProgres, titre: 'Progrès' },
   { motif: /^\/journal$/, vue: VueJournal, titre: 'Journal' },
   { motif: /^\/objectifs$/, vue: VueObjectifs, titre: 'Objectifs' },
@@ -32,6 +35,7 @@ const ROUTES = [
 const NAV = [
   { lien: '/', libelle: 'Accueil' },
   { lien: '/formations', libelle: 'Formations' },
+  { lien: '/labs', libelle: 'Labs' },
   { lien: '/focus', libelle: 'Focus' },
   { lien: '/progres', libelle: 'Progrès' },
   { lien: '/journal', libelle: 'Journal' },

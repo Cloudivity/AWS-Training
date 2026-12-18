@@ -84,7 +84,8 @@ Les collections du dépôt :
 |---|---|
 | `objectifs` | Hiérarchie vision > certification > compétence > semaine, échéance, bénéfices, critères, objectif principal, formations liées. |
 | `formations` | Formateur, rôle (principal ou complémentaire), chapitres, ressources, bureau virtuel, position de reprise. Pour chaque chapitre : type, durée, statut, position, fichier vidéo, services. |
-| `sessions` | Mode Pomodoro, cycles, minutes effectives, origine (accueil, message flottant, blocage, planning, vocal), point d'arrêt, résultat. |
+| `labs` | Laboratoires pratiques : lien, plateforme, auteur, durée, niveau, environnement (bac à sable, compte AWS, poste), coût, services, ressources à supprimer, bureau virtuel, ressources, OneNote, statut, note de reprise. |
+| `sessions` | Mode Pomodoro, cycles, minutes effectives, origine (accueil, message flottant, blocage, planning, vocal), activité (chapitre ou lab), point d'arrêt, résultat. |
 | `activations` | Parcours « Je n'arrive pas à commencer » : cause, micro-actions proposées et réalisées, arrêt sans pénalité. |
 | `checkins` | Disponibilité mentale facultative : énergie, motivation, concentration. |
 | `services`, `fiches` | Cartographie : niveau par dimension (0 à 3), notes, mesures ; fiches importées (Markdown ou PDF) et cartes générées. |

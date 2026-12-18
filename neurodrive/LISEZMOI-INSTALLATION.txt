@@ -1,4 +1,4 @@
-NeuroDrive 1.0.2 - Installation sous Windows 10
+NeuroDrive 1.1.0 - Installation sous Windows 10
 =============================================
 
 NeuroDrive est un assistant personnel de motivation et d'apprentissage.
@@ -31,6 +31,11 @@ chiffrees, et les fonctions essentielles marchent sans connexion Internet.
     silencieux, frequence et desactivation : Parametres > Messages flottants.
   - Pendant une session, un bandeau discret en haut de l'ecran rappelle
     l'objectif et le temps restant (pause, reprise, fin).
+  - Menu Labs (a cote de Formations) : vos laboratoires pratiques, avec
+    leur lien, la plateforme, la duree, les services AWS, l'environnement
+    (bac a sable ou votre compte AWS) et les ressources a supprimer.
+    "Commencer" ouvre le lab dans une session Focus ; un lab fait dans
+    votre compte AWS declenche un rappel de nettoyage.
 
 3. Automatisation (facultative)
 -------------------------------

@@ -12,7 +12,7 @@ const champLien = (valeur = '') => ({
   cle: 'url', libelle: 'Lien (URL) de la formation', valeur, indication: 'https://www.udemy.com/course/…',
   aide: 'Page du cours (Udemy, Skill Builder…). Elle s’ouvre avec « Ouvrir la formation » et au début d’une session, si le chapitre n’a pas de lien direct.',
 });
-const urlCourte = (u) => { const t = String(u || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); return t.length > 60 ? `${t.slice(0, 57)}…` : t; };
+export const urlCourte = (u) => { const t = String(u || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); return t.length > 60 ? `${t.slice(0, 57)}…` : t; };
 
 /** Ajoute ou modifie seulement le lien ; en cas d'erreur, la saisie est reproposée. */
 async function demanderLien(f) {
@@ -36,20 +36,25 @@ function champsFormation(f = {}) {
     { cle: 'bureauNumero', libelle: 'Bureau virtuel Windows (numéro, facultatif)', type: 'number', min: 1, max: 20, valeur: f.bureauVirtuel ? f.bureauVirtuel.numero || '' : '' },
     { cle: 'bureauNom', libelle: 'ou nom du bureau virtuel', valeur: f.bureauVirtuel ? f.bureauVirtuel.nom || '' : '' },
     { cle: 'onenote', libelle: 'Section OneNote (lien onenote: ou https://, facultatif)', valeur: f.onenote || '' },
-    { cle: 'ressources', libelle: 'Ressources à ouvrir au démarrage (une par ligne : libellé | adresse ou dossier)', type: 'textarea', lignes: 3, valeur: (f.ressources || []).map((r) => `${r.libelle} | ${r.cible}`).join('\n') },
+    { cle: 'ressources', libelle: 'Ressources à ouvrir au démarrage (une par ligne : libellé | adresse ou dossier)', type: 'textarea', lignes: 3, valeur: texteRessources(f.ressources) },
     { cle: 'notes', libelle: 'Notes', type: 'textarea', lignes: 2, valeur: f.notes || '' },
   ];
+}
+/** Ressources saisies une par ligne (« libellé | adresse ou dossier ») ⇄ liste. */
+export const texteRessources = (liste) => (liste || []).map((r) => `${r.libelle} | ${r.cible}`).join('\n');
+export function ressourcesDepuisTexte(texte) {
+  return String(texte || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [libelle, ...cible] = l.split('|');
+    const c = cible.length ? cible.join('|').trim() : libelle.trim();
+    const type = /^onenote:/i.test(c) ? 'onenote' : /^[a-z]:[\\/]|^\\\\/i.test(c) ? (/\.[a-z0-9]{2,5}$/i.test(c) ? 'fichier' : 'dossier') : 'lien';
+    return { libelle: libelle.trim(), cible: c, type, auto: true };
+  });
 }
 function versFormation(v) {
   return {
     titre: v.titre, formateur: v.formateur, plateforme: v.plateforme, certification: v.certification, url: v.url, role: v.role, onenote: v.onenote, notes: v.notes,
     bureauVirtuel: { numero: v.bureauNumero, nom: v.bureauNom },
-    ressources: String(v.ressources || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-      const [libelle, ...cible] = l.split('|');
-      const c = cible.length ? cible.join('|').trim() : libelle.trim();
-      const type = /^onenote:/i.test(c) ? 'onenote' : /^[a-z]:[\\/]|^\\\\/i.test(c) ? (/\.[a-z0-9]{2,5}$/i.test(c) ? 'fichier' : 'dossier') : 'lien';
-      return { libelle: libelle.trim(), cible: c, type, auto: true };
-    }),
+    ressources: ressourcesDepuisTexte(v.ressources),
   };
 }
 function champsChapitre(c = {}) {

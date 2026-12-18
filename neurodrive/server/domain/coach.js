@@ -47,6 +47,13 @@ const T = {
     mentor: ['Chapitre terminé. Pour l’ancrer : un quiz court demain fera plus qu’un second visionnage.'],
     minimal: ['Chapitre fait.'],
   },
+  finSessionLab: {
+    bienveillant: ['Lab terminé. La pratique ancre ce que les vidéos ont expliqué : un vrai pas vers « {objectif} ».'],
+    stimulant: ['Lab bouclé ! Vous l’avez construit, pas seulement regardé.'],
+    rationnel: ['Lab terminé : dimension « Laboratoires » des services pratiqués mise à jour.'],
+    mentor: ['Lab terminé. Notez en deux lignes ce qui a résisté : c’est souvent la question d’examen.'],
+    minimal: ['Lab fait.'],
+  },
   reprise: {
     bienveillant: ['Content de vous revoir{prenom}. Rien n’a été perdu : vos acquis sont intacts.', 'Une interruption de {jours} jour(s), c’est normal. On reprend doucement.'],
     stimulant: ['Retour en piste ! Vos {heures} de formation sont toujours là.'],
@@ -123,7 +130,7 @@ function variables(app, extra = {}) {
 function message(app, contexte, extra = {}) {
   const p = app.params();
   const mode = (p.coach && p.coach.mode) in MODES_COACH ? p.coach.mode : 'bienveillant';
-  const ctx = contexte === 'finSession' && extra.chapitreTermine ? 'finSessionChapitre' : contexte;
+  const ctx = contexte === 'finSession' && extra.chapitreTermine ? (extra.labTermine ? 'finSessionLab' : 'finSessionChapitre') : contexte;
   const bloc = T[ctx] || T.accueil;
   const liste = bloc[mode] || bloc.bienveillant;
   const v = variables(app, extra);

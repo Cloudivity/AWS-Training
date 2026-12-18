@@ -155,14 +155,44 @@ const FORMATIONS = [
       C('Guide Transit Gateway — bonnes pratiques de conception', 'lecture', 25, ['transit-gateway'], { lien: 'https://docs.aws.amazon.com/vpc/latest/tgw/' }),
     ],
   },
+];
+
+// Labs pratiques (section Labs) : lien, plateforme, durée, services, environnement, nettoyage.
+const LABS = [
   {
-    cle: 'labs', titre: 'Laboratoires personnels (compte AWS de test)', formateur: 'Moi', plateforme: 'Console AWS', role: 'complement',
-    url: 'https://console.aws.amazon.com/', ressources: [{ type: 'lien', libelle: 'Console AWS', cible: 'https://console.aws.amazon.com/', auto: true }],
-    chapitres: [
-      C('Architecture 3 tiers multi-AZ', 'lab', 90, ['vpc', 'elb', 'auto-scaling', 'rds']),
-      C('Points de terminaison passerelle S3 et DynamoDB', 'lab', 30, ['privatelink', 's3', 'dynamodb', 'vpc']),
-      C('Tester une restauration avec AWS Backup', 'lab', 45, ['aws-backup']),
-    ],
+    titre: 'Architecture 3 tiers multi-AZ', plateforme: 'Console AWS', formateur: 'Moi', url: 'https://console.aws.amazon.com/',
+    dureeMin: 90, niveau: 'intermediaire', environnement: 'compte', cout: 'Moins de 1 € si tout est supprimé le jour même',
+    services: ['vpc', 'elb', 'auto-scaling', 'rds'],
+    description: 'Construire un VPC sur deux zones, un Application Load Balancer, un groupe Auto Scaling et une base RDS Multi-AZ.',
+    nettoyage: 'Supprimer la pile ou, à la main : groupe Auto Scaling, ALB, base RDS (sans instantané final), passerelles NAT, adresses IP élastiques, VPC.',
+    bureauVirtuel: { numero: 3, nom: 'AWS – Labs' },
+    ressources: [{ type: 'lien', libelle: 'Console AWS', cible: 'https://console.aws.amazon.com/', auto: true }],
+  },
+  {
+    titre: 'Points de terminaison passerelle S3 et DynamoDB', plateforme: 'Console AWS', formateur: 'Moi', url: 'https://console.aws.amazon.com/vpc/',
+    dureeMin: 30, niveau: 'intermediaire', environnement: 'compte', cout: 'Gratuit (points de terminaison passerelle)',
+    services: ['privatelink', 's3', 'dynamodb', 'vpc'],
+    description: 'Accéder à S3 et DynamoDB depuis un sous-réseau privé sans passerelle NAT, avec une stratégie de point de terminaison.',
+    nettoyage: 'Supprimer les points de terminaison, l’instance de test et le compartiment S3 de test.',
+  },
+  {
+    titre: 'Tester une restauration avec AWS Backup', plateforme: 'Console AWS', formateur: 'Moi', url: 'https://console.aws.amazon.com/backup/',
+    dureeMin: 45, niveau: 'debutant', environnement: 'compte', cout: 'Quelques centimes (stockage des points de récupération)',
+    services: ['aws-backup', 'ebs'],
+    description: 'Créer un plan de sauvegarde, lancer une sauvegarde à la demande d’un volume EBS puis restaurer et vérifier les données.',
+    nettoyage: 'Supprimer le volume restauré, les points de récupération et le coffre de sauvegarde de test.',
+  },
+  {
+    titre: 'Workshop — Transit Gateway et connectivité hybride', plateforme: 'AWS Workshop Studio', formateur: 'AWS', url: 'https://catalog.workshops.aws/',
+    dureeMin: 120, niveau: 'avance', environnement: 'sandbox', cout: 'Inclus (compte temporaire d’événement) ; sinon facturé dans votre compte',
+    services: ['transit-gateway', 'vpc', 'direct-connect'],
+    description: 'Relier plusieurs VPC et un site simulé sur site par Transit Gateway, tables de routage et attachements VPN.',
+  },
+  {
+    titre: 'Lab guidé — Stratégies de reprise après sinistre', plateforme: 'AWS Skill Builder', formateur: 'AWS Training and Certification', url: 'https://skillbuilder.aws/',
+    dureeMin: 60, niveau: 'avance', environnement: 'sandbox', cout: 'Inclus dans l’abonnement Skill Builder',
+    services: ['strategies-dr', 'route53', 'aws-backup'],
+    description: 'Comparer sauvegarde-restauration, veilleuse et warm standby ; basculer le trafic avec Route 53.',
   },
 ];
 
@@ -254,6 +284,12 @@ function base(app) {
       chapitres: f.chapitres.map((c, k) => ({ id: nouvelId('cha_'), ordre: k + 1, lien: '', fichierVideo: '', statut: 'a_faire', termineLe: null, positionSec: 0, notes: '', exercices: '', ...c })),
     });
   });
+
+  const labs = require('../domain/labs');
+  for (const l of LABS) {
+    const cree = labs.creer(app, { ...l, certification: 'AWS Solutions Architect – Professional (SAP-C02)', notes: 'Exemple de lab : adaptez le lien, la durée et le nettoyage.' });
+    ids[`lab:${l.titre}`] = cree.id;
+  }
 
   const dimanche = addDays(lundi(aujourd), 6);
   const vision = s.insert('objectifs', { id: nouvelId('obj_'), titre: 'Devenir architecte multicloud', niveau: 'vision', parentId: null, priorite: 1, statut: 'actif', principal: false, benefices: 'Concevoir des architectures solides et choisir les bons services avec assurance.\nGagner en autonomie et en crédibilité sur les projets Cloud.', criteres: 'Pouvoir défendre un choix d’architecture sur AWS et un second cloud.', echeance: '', prerequis: [], formationIds: [] });
@@ -383,6 +419,28 @@ function demo(app) {
     pt(debut.toISOString(), 'demarrage', efs.titre, `demarrage:${sid}`);
   }
 
+  // Labs : un lab terminé il y a quatre jours, un lab commencé hier soir
+  const labPasserelle = s.get('labs', ids['lab:Points de terminaison passerelle S3 et DynamoDB']);
+  const lab3Tiers = s.get('labs', ids['lab:Architecture 3 tiers multi-AZ']);
+  const sessionLab = (lab, debut, minutes, termine, note) => {
+    const sid = nouvelId('ses_');
+    const fin = new Date(debut.getTime() + minutes * 60000);
+    s.insert('sessions', { id: sid, debut: debut.toISOString(), fin: fin.toISOString(), mode: 'approfondi', config: { travail: 50, pause: 10, premierCycle: 50 }, origine: 'planning', checkinId: null, formationId: null, chapitreId: null, labId: lab.id, activite: { labId: lab.id, formation: lab.plateforme, titre: lab.titre, type: 'lab', dureeMin: lab.dureeMin, services: lab.services, lien: lab.url, environnement: lab.environnement }, format: 'lab', objectif: `${lab.titre} — ${lab.plateforme}`, etat: 'terminee', phase: null, cycle: 1, cyclesTermines: 1, travailMs: minutes * 60000, minutesEffectives: minutes, nbPauses: 0, resultat: termine ? 'chapitre_termine' : 'arret', pointArret: note ? { positionSec: null, position: null, note } : null });
+    pt(debut.toISOString(), 'demarrage', lab.titre, `demarrage:${sid}`);
+    return fin;
+  };
+  if (labPasserelle) {
+    const fin = sessionLab(labPasserelle, new Date(addDays(aujourd, -4) + 'T19:00:00.000Z'), 34, true);
+    Object.assign(labPasserelle, { statut: 'termine', debuteLe: addDays(aujourd, -4) + 'T19:00:00.000Z', termineLe: fin.toISOString() });
+    pt(fin.toISOString(), 'laboratoire', labPasserelle.titre, `lab:${labPasserelle.id}`);
+    require('../domain/cartographie').surChapitreTermine(app, { services: labPasserelle.services, type: 'lab' });
+  }
+  if (lab3Tiers) {
+    const note = 'VPC, sous-réseaux et ALB créés. Reste : groupe Auto Scaling et RDS Multi-AZ.';
+    sessionLab(lab3Tiers, new Date(addDays(aujourd, -1) + 'T18:30:00.000Z'), 45, false, note);
+    Object.assign(lab3Tiers, { statut: 'en_cours', debuteLe: addDays(aujourd, -1) + 'T18:30:00.000Z', reprise: { note, date: addDays(aujourd, -1) + 'T19:15:00.000Z' } });
+  }
+
   // Démarches « Je n'arrive pas à commencer » arrêtées ou reportées (sans pénalité)
   s.insert('activations', { id: nouvelId('act_'), debut: addDays(aujourd, -9) + 'T21:10:00.000Z', fin: addDays(aujourd, -9) + 'T21:12:00.000Z', index: 1, faites: [{ etape: 'distractions' }], issue: 'arret', cause: 'fatigue', activite: null });
   s.insert('activations', { id: nouvelId('act_'), debut: addDays(aujourd, -20) + 'T19:30:00.000Z', fin: addDays(aujourd, -20) + 'T19:31:00.000Z', index: 0, faites: [], issue: 'report', cause: 'manqueTemps', activite: null });
@@ -430,4 +488,4 @@ function peupler(app, mode = 'exemple') {
   return base(app);
 }
 
-module.exports = { peupler, base, demo, vierge, SERVICES, FORMATIONS };
+module.exports = { peupler, base, demo, vierge, SERVICES, FORMATIONS, LABS };

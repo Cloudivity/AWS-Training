@@ -10,6 +10,7 @@
 const { err, assert, isoDate, addDays, lundi, parseDate, minutesDe, hhmm, JOURS, fmtDuree, clone } = require('../core/util');
 const { TYPES_PLANNING } = require('./referentiel');
 const catalogue = require('./catalogue');
+const labsDomaine = require('./labs');
 
 function enPause(app, date) {
   return (app.params().pauses || []).find((p) => p.debut <= date && date <= p.fin) || null;
@@ -71,7 +72,11 @@ function semaine(app, dateRef) {
   const aujourd = app.aujourdhui();
   const debut = lundi(dateRef || aujourd);
   const suite = catalogue.suiteParcours(app, 40);
-  const labs = suite.filter((c) => c.type === 'lab');
+  // Jours « laboratoire » : d'abord les labs de la section Labs, puis ceux des formations.
+  const labs = [
+    ...labsDomaine.tous(app).filter((l) => ['en_cours', 'a_faire'].includes(l.statut)).map(labsDomaine.decrire),
+    ...suite.filter((c) => c.type === 'lab'),
+  ];
   const autreLab = catalogue.prochaineActivite(app, { type: 'lab' });
   let curseur = 0;
   const jours = [];
@@ -112,7 +117,7 @@ function semaine(app, dateRef) {
       statut,
       realiseMin: fait.minutes,
       sessions: fait.sessions,
-      contenu: contenu.map((c) => ({ formationId: c.formationId, chapitreId: c.chapitreId, titre: c.titre, formation: c.formation, dureeMin: c.dureeMin, type: c.type })),
+      contenu: contenu.map((c) => ({ formationId: c.formationId, chapitreId: c.chapitreId, labId: c.labId || null, titre: c.titre, formation: c.formation, dureeMin: c.dureeMin, type: c.type })),
       cible,
       note: statut === 'manque' ? 'Non réalisée : rien à rattraper, le contenu reste disponible pour la suite.' : '',
     });

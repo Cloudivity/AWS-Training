@@ -148,6 +148,7 @@ function indicateurs(app) {
   let reprises = 0;
   for (let i = 1; i < triees.length; i++) if (diffDays(triees[i - 1].debut, triees[i].debut) >= 2) reprises++;
   const competences = app.store.all('formations').flatMap((f) => f.chapitres || []).filter((c) => c.statut === 'termine' && ['lab', 'quiz', 'examen'].includes(c.type)).length
+    + app.store.all('labs').filter((l) => l.statut === 'termine').length
     + app.store.all('services').filter((s) => s.maitriseLe).length;
   return { semaines, delaiIntentionActionMin: mediane, observationsDelai: delais.length, reprises, sessionsUtiles: sessions.filter(utile).length, competencesDemontrees: competences };
 }

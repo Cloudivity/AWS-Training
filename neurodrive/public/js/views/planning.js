@@ -49,7 +49,8 @@ export const VuePlanning = {
       if (j.type === 'quiz') return aller('/revisions?mode=quiz');
       if (j.type === 'bilan') return aller('/progres?onglet=analyse');
       if (j.type === 'revision') return demarrerSession({ mode: j.modeConseille, origine: 'planning', revision: 'Révision espacée des cartes' });
-      return demarrerSession({ mode: j.modeConseille, origine: 'planning', chapitreId: j.contenu[0] ? j.contenu[0].chapitreId : undefined });
+      const c = j.contenu[0];
+      return demarrerSession({ mode: j.modeConseille, origine: 'planning', chapitreId: c && !c.labId ? c.chapitreId : undefined, labId: c && c.labId ? c.labId : undefined });
     }
 
     async function modifierJour(j) {
@@ -150,7 +151,7 @@ export const VuePlanning = {
             <div v-if="j.decale" class="petit tres-doux">Décalé de {{ j.decale.de }} ({{ j.decale.motif }})</div>
             <div class="contenu-jour">
               <div v-if="j.cible">{{ j.cible.libelle }}</div>
-              <div v-for="c in j.contenu.slice(0, 2)" :key="c.chapitreId" :title="c.titre + ' — ' + c.formation">{{ c.titre }}</div>
+              <div v-for="c in j.contenu.slice(0, 2)" :key="c.labId || c.chapitreId" :title="c.titre + ' — ' + c.formation">{{ c.titre }}</div>
               <div v-if="j.contenu.length > 2" class="tres-doux">+ {{ j.contenu.length - 2 }} autre(s)</div>
             </div>
           </template>

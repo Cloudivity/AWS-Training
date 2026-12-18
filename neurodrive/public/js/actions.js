@@ -36,7 +36,7 @@ export async function pauseChoisie() {
 export async function executerAction(a, contexte = {}) {
   if (!a) return null;
   if (a.type === 'session') {
-    return demarrerSession({ mode: a.mode || 'activation', chapitreId: a.chapitreId, sansEvaluation: !!a.sansEvaluation, origine: contexte.origine || 'blocage', activationId: contexte.activationId, travailMin: a.travailMin });
+    return demarrerSession({ mode: a.mode || 'activation', chapitreId: a.chapitreId, labId: a.labId, sansEvaluation: !!a.sansEvaluation, origine: contexte.origine || 'blocage', activationId: contexte.activationId, travailMin: a.travailMin });
   }
   if (a.type === 'vue') { aller(a.vue); return null; }
   if (a.type === 'reporter') {

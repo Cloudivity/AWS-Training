@@ -32,6 +32,7 @@ export const VueFocus = {
     const charge = ref(false);
     const modes = ref([]);
     const parcours = ref([]);
+    const labs = ref([]);
     const historique = ref([]);
     const choixMode = ref('classique');
     const choixChapitre = ref('');
@@ -46,9 +47,10 @@ export const VueFocus = {
       s.value = r.session;
       if (avant && s.value && (avant.phase !== s.value.phase || avant.etat !== s.value.etat) && s.value.etat !== 'suspendue') carillon();
       if (!s.value && !modes.value.length) {
-        const [m, p, h] = await Promise.all([get('/api/sessions/modes'), get('/api/formations/parcours'), get('/api/sessions', { limite: 8 })]);
+        const [m, p, h, l] = await Promise.all([get('/api/sessions/modes'), get('/api/formations/parcours'), get('/api/sessions', { limite: 8 }), get('/api/labs').catch(() => ({ labs: [] }))]);
         modes.value = m;
         parcours.value = p.filter((c) => c.statut === 'a_faire' || c.statut === 'en_cours');
+        labs.value = l.labs.filter((x) => x.statut === 'a_faire' || x.statut === 'en_cours');
         historique.value = h;
       }
       charge.value = true;
@@ -77,13 +79,16 @@ export const VueFocus = {
       const r = await agir(() => post(url, corps));
       if (r) s.value = r;
     }
+    const estLab = computed(() => !!(s.value && s.value.activite && s.value.activite.labId));
     async function pointArret() {
       const v = await demander({
         titre: 'Noter le point d’arrêt',
-        champs: [
-          { cle: 'positionSec', libelle: 'Position dans la vidéo (mm:ss, facultatif)', indication: '12:30' },
-          { cle: 'note', libelle: 'Note pour la reprise (facultatif)', type: 'textarea', lignes: 2, indication: 'Reprendre après la démonstration…' },
-        ],
+        champs: estLab.value
+          ? [{ cle: 'note', libelle: 'Où en êtes-vous dans le lab ?', type: 'textarea', lignes: 3, indication: 'Étape 4 terminée : VPC et sous-réseaux créés, reste la passerelle NAT…' }]
+          : [
+            { cle: 'positionSec', libelle: 'Position dans la vidéo (mm:ss, facultatif)', indication: '12:30' },
+            { cle: 'note', libelle: 'Note pour la reprise (facultatif)', type: 'textarea', lignes: 2, indication: 'Reprendre après la démonstration…' },
+          ],
         bouton: 'Enregistrer',
       });
       if (v) await action('/api/sessions/active/point-arret', v);
@@ -91,12 +96,15 @@ export const VueFocus = {
     async function terminer() {
       const chapitre = s.value.activite && s.value.activite.chapitreId;
       const champs = [];
-      if (chapitre) {
+      if (estLab.value) {
+        champs.push({ cle: 'chapitreTermine', libelle: `J’ai terminé le lab « ${s.value.activite.titre} »`, type: 'case' });
+        if (s.value.activite.environnement === 'compte') champs.push({ cle: 'rappel', type: 'info', libelle: 'Lab fait dans votre compte AWS : pensez à supprimer les ressources créées pour éviter des frais.' });
+      } else if (chapitre) {
         champs.push({ cle: 'chapitreTermine', libelle: `J’ai terminé « ${s.value.activite.titre} »`, type: 'case' });
         if (['quiz', 'examen'].includes(s.value.activite.type)) champs.push({ cle: 'score', libelle: 'Score obtenu (%, facultatif)', type: 'number', min: 0, max: 100 });
         champs.push({ cle: 'positionSec', libelle: 'Sinon, position atteinte (mm:ss, facultatif — lue automatiquement dans VLC si possible)', indication: '7:40' });
       }
-      champs.push({ cle: 'note', libelle: 'Note pour la prochaine fois (facultatif)', type: 'textarea', lignes: 2 });
+      champs.push({ cle: 'note', libelle: estLab.value ? 'Sinon, où en êtes-vous ? (facultatif)' : 'Note pour la prochaine fois (facultatif)', type: 'textarea', lignes: 2 });
       champs.push({ cle: 'ressenti', libelle: 'Ressenti (facultatif)', type: 'select', valeur: '', options: [{ valeur: '', libelle: '—' }, { valeur: 'facile', libelle: 'Plutôt facile' }, { valeur: 'normal', libelle: 'Normal' }, { valeur: 'difficile', libelle: 'Difficile' }] });
       const v = await demander({ titre: 'Terminer la session', message: 'S’arrêter maintenant n’est jamais pénalisé : le temps passé compte.', champs, bouton: 'Terminer' });
       if (!v) return;
@@ -109,11 +117,12 @@ export const VueFocus = {
       }
     }
     async function lancer() {
-      await demarrerSession({ mode: choixMode.value, chapitreId: choixChapitre.value || undefined, origine: 'accueil' });
+      const choix = choixChapitre.value || '';
+      await demarrerSession({ mode: choixMode.value, chapitreId: choix && !choix.startsWith('lab:') ? choix : undefined, labId: choix.startsWith('lab:') ? choix.slice(4) : undefined, origine: 'accueil' });
       charger();
     }
     const modeChoisi = computed(() => modes.value.find((m) => m.id === choixMode.value));
-    return { s, charge, modes, parcours, historique, choixMode, choixChapitre, resultat, resteSec, fraction, libellePhase, action, pointArret, terminer, lancer, fmt, aller, ICONES_STATUT, modeChoisi, LIBELLES_ORIGINE };
+    return { s, charge, modes, parcours, labs, estLab, historique, choixMode, choixChapitre, resultat, resteSec, fraction, libellePhase, action, pointArret, terminer, lancer, fmt, aller, ICONES_STATUT, modeChoisi, LIBELLES_ORIGINE };
   },
   template: `
   <div v-if="!charge" class="vide">Chargement…</div>
@@ -124,6 +133,7 @@ export const VueFocus = {
       <h1>{{ fmt.duree(Math.max(1, Math.round(resultat.session.minutesEffectives))) }} de travail</h1>
       <p style="font-size:17px">{{ resultat.message.texte }}</p>
       <p v-if="resultat.session.pointArret && resultat.session.pointArret.position" class="doux">Point d’arrêt enregistré : {{ resultat.session.pointArret.position }}</p>
+      <div v-if="resultat.nettoyage" class="bandeau-info attention" style="text-align:left; margin:16px 0">{{ resultat.nettoyage }}</div>
       <div v-if="resultat.prochaine" class="bandeau-info" style="text-align:left; margin:16px 0">
         <div class="etiquette">La prochaine fois</div>
         <div class="gras">{{ resultat.prochaine.titre }}</div><div class="petit">{{ resultat.prochaine.formation }} · {{ fmt.duree(resultat.prochaine.dureeMin) }}</div>
@@ -162,7 +172,9 @@ export const VueFocus = {
         <div class="gras">{{ s.activite.titre }}</div>
         <div class="petit doux">{{ s.activite.formation }}<template v-if="s.activite.dureeMin"> · {{ fmt.duree(s.activite.dureeMin) }}</template></div>
         <div v-if="s.activite.positionSec" class="petit" style="color:#0b6466">Reprise à {{ fmt.position(s.activite.positionSec) }}</div>
-        <a v-if="s.activite.lien" class="btn petit" style="margin-top:10px" :href="s.activite.lien" target="_blank" rel="noopener">Ouvrir la ressource <Icone nom="externe" :taille="14"/></a>
+        <div v-if="s.activite.noteReprise" class="petit" style="color:#0b6466">Où vous en étiez : {{ s.activite.noteReprise }}</div>
+        <a v-if="s.activite.lien" class="btn petit" style="margin-top:10px" :href="s.activite.lien" target="_blank" rel="noopener">{{ estLab ? 'Ouvrir le lab' : 'Ouvrir la ressource' }} <Icone nom="externe" :taille="14"/></a>
+        <div v-if="estLab && s.activite.environnement === 'compte'" class="petit" style="color:#9a6a12; margin-top:8px">Lab dans votre compte AWS : notez les ressources créées pour les supprimer à la fin.</div>
       </div>
       <div class="carte" v-if="s.automatisation">
         <div class="carte-titre"><h3>Préparation de l’environnement</h3><span class="badge" :class="s.automatisation.mode === 'manuel' ? 'attention' : 'info'">{{ s.automatisation.mode === 'manuel' ? 'Mode manuel' : 'Automatique' }}</span></div>
@@ -188,7 +200,12 @@ export const VueFocus = {
       <label class="champ" style="margin-top:16px"><span>Activité</span>
         <select v-model="choixChapitre">
           <option value="">Prochaine activité du parcours (recommandé)</option>
-          <option v-for="c in parcours.slice(0, 60)" :key="c.chapitreId" :value="c.chapitreId">{{ c.titre }} — {{ c.formation }} ({{ fmt.duree(c.dureeMin) }})</option>
+          <optgroup v-if="labs.length" label="Labs">
+            <option v-for="l in labs" :key="l.id" :value="'lab:' + l.id">{{ l.titre }}<template v-if="l.plateforme"> — {{ l.plateforme }}</template> ({{ fmt.duree(l.dureeMin) }})</option>
+          </optgroup>
+          <optgroup label="Formations">
+            <option v-for="c in parcours.slice(0, 60)" :key="c.chapitreId" :value="c.chapitreId">{{ c.titre }} — {{ c.formation }} ({{ fmt.duree(c.dureeMin) }})</option>
+          </optgroup>
         </select>
       </label>
       <div class="ligne" style="justify-content:flex-end"><button class="btn principal grand" @click="lancer"><Icone nom="lecture" :taille="20"/> Commencer</button></div>
@@ -197,7 +214,7 @@ export const VueFocus = {
       <h3>Dernières sessions</h3>
       <ul class="liste petit" v-if="historique.length">
         <li v-for="h in historique" :key="h.id"><div class="ligne entre"><span class="gras">{{ fmt.dateHeure(h.debut) }}</span><span class="chiffre">{{ fmt.duree(Math.round(h.minutesEffectives)) }}</span></div>
-          <div class="doux">{{ h.objectif }}</div><div class="tres-doux">{{ h.modeLibelle }} · {{ LIBELLES_ORIGINE[h.origine] || h.origine }}<template v-if="h.resultat === 'chapitre_termine'"> · chapitre terminé</template></div></li>
+          <div class="doux">{{ h.objectif }}</div><div class="tres-doux">{{ h.modeLibelle }} · {{ LIBELLES_ORIGINE[h.origine] || h.origine }}<template v-if="h.resultat === 'chapitre_termine'"> · {{ h.labId ? 'lab terminé' : 'chapitre terminé' }}</template></div></li>
       </ul>
       <div v-else class="vide">Aucune session pour l’instant.</div>
     </div>
