@@ -759,3 +759,23 @@ test('Lanceur : NeuroDrive démarre en arrière-plan et le lanceur rend la main 
     try { process.kill(pid); } catch { /* déjà arrêté */ }
   }
 });
+
+test('Formations : lien (URL) de la formation, complété en https:// et vérifié', async () => {
+  const t = await lancer();
+  try {
+    const f = await t.ok('POST', '/api/formations', { titre: 'AWS SAP — cours test', url: 'udemy.com/course/aws-sap-test/' });
+    assert.equal(f.url, 'https://udemy.com/course/aws-sap-test/', 'adresse sans https:// complétée');
+    assert.equal((await t.ok('PUT', `/api/formations/${f.id}`, { url: ' https://skillbuilder.aws/learn/ABC ' })).url, 'https://skillbuilder.aws/learn/ABC');
+    for (const mauvaise of ['pas une adresse', 'javascript:alert(1)', 'ftp://exemple.com/x', 'https://']) {
+      const r = await t.appel('PUT', `/api/formations/${f.id}`, { url: mauvaise });
+      assert.equal(r.statut, 400, `refusé : ${mauvaise}`);
+      assert.match(r.json.erreur, /Lien de la formation invalide/);
+    }
+    assert.equal((await t.ok('GET', `/api/formations/${f.id}`)).url, 'https://skillbuilder.aws/learn/ABC', 'une saisie refusée ne modifie rien');
+    assert.ok((await t.ok('GET', '/api/formations')).some((x) => x.id === f.id && x.url === 'https://skillbuilder.aws/learn/ABC'), 'lien présent dans la liste');
+    assert.equal((await t.ok('PUT', `/api/formations/${f.id}`, { url: '' })).url, '', 'le lien peut être retiré');
+    // Les autres champs restent modifiables sans toucher au lien.
+    await t.ok('PUT', `/api/formations/${f.id}`, { url: 'https://www.udemy.com/course/x/' });
+    assert.equal((await t.ok('PUT', `/api/formations/${f.id}`, { formateur: 'Stéphane Maarek' })).url, 'https://www.udemy.com/course/x/');
+  } finally { await t.fermer(); }
+});

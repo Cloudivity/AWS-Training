@@ -1,4 +1,4 @@
-NeuroDrive 1.0.1 - Installation sous Windows 10
+NeuroDrive 1.0.2 - Installation sous Windows 10
 =============================================
 
 NeuroDrive est un assistant personnel de motivation et d'apprentissage.

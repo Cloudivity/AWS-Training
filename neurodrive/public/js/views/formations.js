@@ -7,13 +7,31 @@ import { demarrerSession } from '../actions.js';
 const ROLES = Object.entries(LIBELLES_ROLE).map(([valeur, libelle]) => ({ valeur, libelle }));
 const typesChapitre = () => Object.entries((etat.general && etat.general.referentiels.typesChapitre) || { video: { libelle: 'Vidéo' } }).map(([valeur, t]) => ({ valeur, libelle: t.libelle }));
 
+/** Lien (URL) vers la page de la formation. Saisie libre : « udemy.com/… » est complété en https://. */
+const champLien = (valeur = '') => ({
+  cle: 'url', libelle: 'Lien (URL) de la formation', valeur, indication: 'https://www.udemy.com/course/…',
+  aide: 'Page du cours (Udemy, Skill Builder…). Elle s’ouvre avec « Ouvrir la formation » et au début d’une session, si le chapitre n’a pas de lien direct.',
+});
+const urlCourte = (u) => { const t = String(u || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); return t.length > 60 ? `${t.slice(0, 57)}…` : t; };
+
+/** Ajoute ou modifie seulement le lien ; en cas d'erreur, la saisie est reproposée. */
+async function demanderLien(f) {
+  let valeur = f.url || '';
+  for (;;) {
+    const v = await demander({ titre: f.url ? 'Lien de la formation' : 'Ajouter le lien de la formation', message: f.titre, champs: [champLien(valeur)], bouton: 'Enregistrer' });
+    if (!v) return false;
+    valeur = v.url;
+    if (await agir(() => put(`/api/formations/${f.id}`, { url: v.url }), String(v.url || '').trim() ? 'Lien enregistré.' : 'Lien retiré.')) return true;
+  }
+}
+
 function champsFormation(f = {}) {
   return [
     { cle: 'titre', libelle: 'Titre', valeur: f.titre || '', requis: true },
+    champLien(f.url || ''),
     { cle: 'formateur', libelle: 'Formateur', valeur: f.formateur || '' },
     { cle: 'plateforme', libelle: 'Plateforme', valeur: f.plateforme || '', indication: 'Udemy, Skill Builder, Pluralsight…' },
     { cle: 'certification', libelle: 'Certification visée', valeur: f.certification || '' },
-    { cle: 'url', libelle: 'Adresse de la formation', type: 'url', valeur: f.url || '' },
     { cle: 'role', libelle: 'Place dans le parcours', type: 'select', valeur: f.role || 'complement', options: ROLES },
     { cle: 'bureauNumero', libelle: 'Bureau virtuel Windows (numéro, facultatif)', type: 'number', min: 1, max: 20, valeur: f.bureauVirtuel ? f.bureauVirtuel.numero || '' : '' },
     { cle: 'bureauNom', libelle: 'ou nom du bureau virtuel', valeur: f.bureauVirtuel ? f.bureauVirtuel.nom || '' : '' },
@@ -79,7 +97,8 @@ export const VueFormations = {
     const aFaire = computed(() => parcours.value.filter((c) => c.statut !== 'termine' && c.statut !== 'ignore'));
     const totalEconomisable = computed(() => redondances.value.reduce((s, r) => s + r.minutesEconomisables, 0));
     const ouvrir = (f) => agir(() => post(`/api/formations/${f.id}/ouvrir`));
-    return { onglet, formations, parcours, aFaire, redondances, totalEconomisable, proposition, certification, ajouter, proposer, appliquer, ouvrir, fmt, aller, LIBELLES_ROLE, LIBELLES_STATUT, demarrerSession };
+    const modifierLien = async (f) => { if (await demanderLien(f)) charger(); };
+    return { onglet, formations, parcours, aFaire, redondances, totalEconomisable, proposition, certification, ajouter, proposer, appliquer, ouvrir, modifierLien, urlCourte, fmt, aller, LIBELLES_ROLE, LIBELLES_STATUT, demarrerSession };
   },
   template: `
   <div>
@@ -101,7 +120,7 @@ export const VueFormations = {
           <div class="ligne entre petit" style="margin-top:12px"><span>{{ f.termines }} / {{ f.chapitres }} chapitres</span><span class="chiffre gras">{{ f.progression }} %</span></div>
           <Jauge :valeur="f.progression" fine style="margin-top:4px"/>
           <div class="petit doux" style="margin-top:6px">{{ fmt.duree(f.minutesFaites) }} sur {{ fmt.duree(f.minutesTotal) }}<template v-if="f.reprise"> · reprise enregistrée</template></div>
-          <div class="ligne" style="margin-top:12px"><button class="btn petit" @click="aller('/formations/' + f.id)">Chapitres</button><button v-if="f.url" class="btn petit" @click="ouvrir(f)">Ouvrir le site <Icone nom="externe" :taille="14"/></button></div>
+          <div class="ligne" style="margin-top:12px"><button class="btn petit" @click="aller('/formations/' + f.id)">Chapitres</button><button v-if="f.url" class="btn petit" @click="ouvrir(f)" :title="f.url">Ouvrir la formation <Icone nom="externe" :taille="14"/></button><button v-else class="btn discret petit" @click="modifierLien(f)"><Icone nom="plus" :taille="14"/> Ajouter le lien</button></div>
         </div>
       </div>
     </div>
@@ -192,15 +211,20 @@ export const VueFormation = {
       if (v && await agir(() => post(`/api/formations/${f.value.id}/chapitres/${v.chapitreId}/reprise`, v), 'Point de reprise enregistré.')) charger();
     }
     const ouvrir = () => agir(() => post(`/api/formations/${f.value.id}/ouvrir`));
-    return { f, chapitres, reprise, typeLibelle, modifier, supprimer, ajouterChapitre, modifierChapitre, supprimerChapitre, statut, ignorer, deplacer, noterReprise, ouvrir, fmt, aller, LIBELLES_ROLE, LIBELLES_STATUT, demarrerSession };
+    const modifierLien = async () => { if (await demanderLien(f.value)) charger(); };
+    return { modifierLien, urlCourte, f, chapitres, reprise, typeLibelle, modifier, supprimer, ajouterChapitre, modifierChapitre, supprimerChapitre, statut, ignorer, deplacer, noterReprise, ouvrir, fmt, aller, LIBELLES_ROLE, LIBELLES_STATUT, demarrerSession };
   },
   template: `
   <div v-if="!f" class="vide">Chargement…</div>
   <div v-else>
     <a href="#/formations" class="petit">← Formations</a>
     <div class="ligne entre" style="margin:6px 0 14px">
-      <div><h1 style="margin:0">{{ f.titre }}</h1><div class="doux">{{ f.formateur }}<template v-if="f.plateforme"> · {{ f.plateforme }}</template><template v-if="f.certification"> · {{ f.certification }}</template></div></div>
-      <div class="ligne"><span class="badge" :class="f.role === 'principal' ? 'marine' : 'info'">{{ LIBELLES_ROLE[f.role] }}</span><button v-if="f.url" class="btn petit" @click="ouvrir">Ouvrir le site <Icone nom="externe" :taille="14"/></button><button class="btn petit" @click="modifier"><Icone nom="crayon" :taille="15"/> Modifier</button><button class="btn petit danger" @click="supprimer"><Icone nom="poubelle" :taille="15"/></button></div>
+      <div><h1 style="margin:0">{{ f.titre }}</h1><div class="doux">{{ f.formateur }}<template v-if="f.plateforme"> · {{ f.plateforme }}</template><template v-if="f.certification"> · {{ f.certification }}</template></div>
+        <div class="petit lien-formation">
+          <template v-if="f.url"><a href="#" @click.prevent="ouvrir" :title="f.url">{{ urlCourte(f.url) }}</a><a href="#" class="doux" @click.prevent="modifierLien">modifier le lien</a></template>
+          <a v-else href="#" @click.prevent="modifierLien">+ Ajouter le lien (URL) de la formation</a>
+        </div></div>
+      <div class="ligne"><span class="badge" :class="f.role === 'principal' ? 'marine' : 'info'">{{ LIBELLES_ROLE[f.role] }}</span><button v-if="f.url" class="btn petit" @click="ouvrir">Ouvrir la formation <Icone nom="externe" :taille="14"/></button><button class="btn petit" @click="modifier"><Icone nom="crayon" :taille="15"/> Modifier</button><button class="btn petit danger" @click="supprimer"><Icone nom="poubelle" :taille="15"/></button></div>
     </div>
     <div class="grille g3" style="margin-bottom:16px">
       <div class="tuile"><div class="valeur">{{ f.stats.progression }} %</div><div class="libelle">{{ f.stats.termines }} / {{ f.stats.chapitres }} chapitres terminés</div><Jauge :valeur="f.stats.progression" fine style="margin-top:8px"/></div>

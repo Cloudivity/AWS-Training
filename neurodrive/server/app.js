@@ -21,7 +21,7 @@ const rappels = require('./domain/rappels');
 const parametres = require('./domain/parametres');
 const routes = require('./api/routes');
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const ENTETE_JETON = 'x-neurodrive-jeton';
 const FRAICHEUR_ACTIVITE_MS = 2 * 60 * 1000;
 

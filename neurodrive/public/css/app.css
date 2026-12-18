@@ -294,3 +294,4 @@ fieldset:disabled { opacity: .6; }
 label.btn { position: relative; }
 .g-carto { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
 @media (max-width: 900px) { .g-carto { grid-template-columns: 1fr; } }
+.lien-formation { margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }

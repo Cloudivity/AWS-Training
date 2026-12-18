@@ -14,7 +14,7 @@ fonctions essentielles marchent sans connexion.
 
 ## Installer sous Windows 10
 
-1. Construire le paquet (ou récupérer `NeuroDrive-installation-windows-v1.0.1.zip`) :
+1. Construire le paquet (ou récupérer `NeuroDrive-installation-windows-v1.0.2.zip`) :
    `npm run paquet:windows`. Le paquet contient l'application, le moteur Node.js officiel
    (`runtime/node.exe`, empreinte SHA-256 vérifiée) et le SDK Claude pour le coach IA facultatif.
 2. Sur le poste Windows, extraire l'archive, puis double-cliquer sur **Installer NeuroDrive.bat**.

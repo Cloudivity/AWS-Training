@@ -77,6 +77,20 @@ function normaliserBureau(b) {
   return { numero: Number.isInteger(numero) && numero > 0 ? numero : null, nom: String(b.nom || '').trim() };
 }
 
+/**
+ * Lien (URL) de la formation : vide, ou adresse web http(s). « udemy.com/course/x » devient
+ * « https://udemy.com/course/x ».
+ */
+function normaliserUrl(brute) {
+  let u = String(brute || '').trim();
+  if (!u) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]\S*)?$/i.test(u)) u = `https://${u}`;
+  let ok = false;
+  try { const p = new URL(u); ok = (p.protocol === 'https:' || p.protocol === 'http:') && !!p.hostname && !/\s/.test(u); } catch { ok = false; }
+  assert(ok, err.badRequest('Lien de la formation invalide : saisissez une adresse web, par exemple https://www.udemy.com/course/…'));
+  return u;
+}
+
 function creerFormation(app, d) {
   assert(!isBlank(d.titre), err.badRequest('Le titre de la formation est obligatoire.'));
   const ordre = Math.max(0, ...app.store.all('formations').map((f) => f.ordre || 0)) + 1;
@@ -86,7 +100,7 @@ function creerFormation(app, d) {
     formateur: (d.formateur || '').trim(),
     plateforme: (d.plateforme || '').trim(),
     certification: (d.certification || '').trim(),
-    url: (d.url || '').trim(),
+    url: normaliserUrl(d.url),
     role: ROLES.includes(d.role) ? d.role : 'complement',
     ordre,
     bureauVirtuel: normaliserBureau(d.bureauVirtuel),
@@ -101,7 +115,8 @@ function creerFormation(app, d) {
 function modifierFormation(app, id, d) {
   const f = getFormation(app, id);
   const patch = {};
-  for (const k of ['titre', 'formateur', 'plateforme', 'certification', 'url', 'onenote', 'notes']) if (d[k] !== undefined) patch[k] = String(d[k] || '').trim();
+  for (const k of ['titre', 'formateur', 'plateforme', 'certification', 'onenote', 'notes']) if (d[k] !== undefined) patch[k] = String(d[k] || '').trim();
+  if (d.url !== undefined) patch.url = normaliserUrl(d.url);
   if (patch.titre === '') throw err.badRequest('Le titre de la formation est obligatoire.');
   if (d.role !== undefined) {
     assert(ROLES.includes(d.role), err.badRequest('Rôle inconnu.'));
